@@ -1,0 +1,131 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { activityPoints, dailySteps, dailyTotals, scoreActivities, stepPoints, streak, sumPoints, type ActivityInput } from "../src/lib/scoring";
+import { addDays } from "../src/lib/time";
+import { normalizeActivityType } from "../src/lib/activities";
+
+const act = (over: Partial<ActivityInput>): ActivityInput => ({
+  id: Math.random().toString(36).slice(2),
+  userId: "u1",
+  source: "strava",
+  type: "run",
+  startTime: new Date("2026-12-14T12:00:00Z"),
+  durationSec: 1800,
+  distanceM: 5000,
+  localDate: "2026-12-14",
+  ...over,
+});
+
+test("a 5 km run scores 5 / 0.95 points", () => {
+  assert.equal(activityPoints(act({})).points, 5.3);
+});
+
+test("a treadmill run without distance scores by minutes", () => {
+  assert.equal(activityPoints(act({ distanceM: null, durationSec: 1800 })).points, 5); // 30 min / 6
+});
+
+test("sessions under 2 minutes score nothing", () => {
+  assert.equal(activityPoints(act({ type: "strength", durationSec: 90, distanceM: null })).points, 0);
+});
+
+test("per-session caps apply", () => {
+  const r = activityPoints(act({ type: "ride", distanceM: 250_000, durationSec: 30_000 }));
+  assert.equal(r.points, 60);
+  assert.equal(r.capped, true);
+  assert.equal(r.rawPoints, 83.3);
+});
+
+test("strength scores 1 point per 10 minutes", () => {
+  assert.equal(activityPoints(act({ type: "strength", distanceM: null, durationSec: 45 * 60 })).points, 4.5);
+});
+
+test("steps: 1 point per 1,315, capped at 20 a day", () => {
+  assert.equal(stepPoints(13_150), 10);
+  assert.equal(stepPoints(60_000), 20);
+  assert.equal(stepPoints(0), 0);
+});
+
+test("the same run from Strava and Apple Health counts once, Strava wins", () => {
+  const s = act({ id: "s", source: "strava" });
+  const a = act({ id: "a", source: "apple", startTime: new Date("2026-12-14T12:00:20Z"), durationSec: 1790, distanceM: 5050 });
+  const scored = scoreActivities([a, s]);
+  const byId = Object.fromEntries(scored.map((x) => [x.activity.id, x]));
+  assert.equal(byId.s.duplicateOf, null);
+  assert.equal(byId.a.duplicateOf, "s");
+  assert.equal(byId.a.points, 0);
+});
+
+test("back-to-back workouts from different sources both count", () => {
+  const s = act({ id: "s", source: "strava" });
+  const a = act({ id: "a", source: "apple", type: "strength", distanceM: null, startTime: new Date("2026-12-14T12:31:00Z") });
+  const scored = scoreActivities([a, s]);
+  assert.ok(scored.every((x) => x.duplicateOf === null));
+});
+
+test("two overlapping workouts from the same app both count", () => {
+  const s1 = act({ id: "1" });
+  const s2 = act({ id: "2", startTime: new Date("2026-12-14T12:05:00Z") });
+  assert.ok(scoreActivities([s1, s2]).every((x) => x.duplicateOf === null));
+});
+
+test("other people's workouts are never treated as duplicates", () => {
+  const s = act({ id: "s", userId: "u1" });
+  const a = act({ id: "a", userId: "u2", source: "apple" });
+  assert.ok(scoreActivities([s, a]).every((x) => x.duplicateOf === null));
+});
+
+test("steps from phone and watch don't add up: the bigger source wins", () => {
+  const days = dailySteps([
+    { userId: "u1", localDate: "2026-12-14", sourceKey: "android:com.sec.android.app.shealth", count: 4000 },
+    { userId: "u1", localDate: "2026-12-14", sourceKey: "android:com.sec.android.app.shealth", count: 3000 },
+    { userId: "u1", localDate: "2026-12-14", sourceKey: "android:com.google.android.apps.fitness", count: 6500 },
+  ]);
+  assert.equal(days.get("u1")!.get("2026-12-14"), 7000);
+});
+
+test("daily totals, sums and streaks", () => {
+  const scored = scoreActivities([
+    act({ id: "r1", localDate: "2026-12-13", startTime: new Date("2026-12-13T12:00:00Z") }),
+    act({ id: "r2", localDate: "2026-12-14" }),
+  ]);
+  const steps = dailySteps([{ userId: "u1", localDate: "2026-12-12", sourceKey: "x", count: 2630 }]);
+  const totals = dailyTotals(scored, steps).get("u1")!;
+  assert.equal(totals.get("2026-12-12")!.total, 2);
+  assert.equal(totals.get("2026-12-13")!.total, 5.3);
+  assert.equal(sumPoints(totals, "2026-12-13", "2026-12-31"), 10.6);
+  // 12th has only 2 points (< 5), so the streak is 13th + 14th.
+  assert.equal(streak(totals, "2026-12-14", addDays), 2);
+  // Streak survives until the end of today even before today's workout.
+  assert.equal(streak(totals, "2026-12-15", addDays), 2);
+  assert.equal(streak(totals, "2026-12-16", addDays), 0);
+});
+
+test("activity names from every app map to the right kind", () => {
+  const cases: [unknown, string][] = [
+    ["Run", "run"],
+    ["TrailRun", "run"],
+    ["running", "run"],
+    ["Outdoor Run", "run"],
+    ["Indoor Run", "run"],
+    ["RUNNING_TREADMILL", "run"],
+    [56, "run"],
+    ["Ride", "ride"],
+    ["Outdoor Cycle", "ride"],
+    ["VirtualRide", "virtual_ride"],
+    ["WeightTraining", "strength"],
+    ["Traditional Strength Training", "strength"],
+    ["Functional Strength Training", "strength"],
+    ["High Intensity Interval Training", "hiit"],
+    ["Walk", "walk"],
+    ["Outdoor Walk", "walk"],
+    ["Yoga", "yoga"],
+    ["Cricket", "cricket"],
+    ["Badminton", "badminton"],
+    ["Swim", "swim"],
+    ["Pool Swim", "swim"],
+    ["Hike", "hike"],
+    ["Elliptical", "cardio"],
+    ["something unheard of", "other"],
+  ];
+  for (const [raw, want] of cases) assert.equal(normalizeActivityType(raw), want, `normalizeActivityType(${JSON.stringify(raw)})`);
+});

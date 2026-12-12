@@ -1,5 +1,6 @@
-// This is your Prisma schema file,
-// learn more it in the docs: https://pris.ly/d/prisma-schema
+// Pongal Boys Fitness — data model (v2, GoJoe-style points).
+// Points are NOT stored: they are computed at read time from raw activity data
+// (src/lib/scoring.ts), so the points table can be tuned without a migration.
 
 generator client {
   provider = "prisma-client"
@@ -11,64 +12,118 @@ datasource db {
 }
 
 model User {
-  id                  String       @id @default(uuid())
-  name                String
-  email               String       @unique
-  targetCalories      Int          @default(2000)
-  targetActiveMinutes Int          @default(30)
-  targetSteps         Int          @default(10000)
-  stravaAccessToken   String?
-  stravaRefreshToken  String?
-  stravaExpiresAt     Int?
-  stravaAthleteId     String?
-  createdAt           DateTime     @default(now())
-  dailyLogs           DailyLog[]
-  workouts            Workout[]
-  dailyScores         DailyScore[]
+  id         String   @id @default(uuid())
+  name       String
+  emoji      String   @default("💪")
+  timezone   String   @default("America/New_York")
+  /// Secret used in the personal sign-in link (/u/<loginToken>) and the session cookie.
+  loginToken String   @unique
+  /// Secret used in the personal sync URL (/api/ingest/<syncToken>) that phone apps POST to.
+  syncToken  String   @unique
+  createdAt  DateTime @default(now())
+
+  stravaAthleteId    String?   @unique
+  stravaAccessToken  String?
+  stravaRefreshToken String?
+  stravaExpiresAt    Int?
+  stravaLastPollAt   DateTime?
+
+  activities Activity[]
+  steps      StepEntry[]
+  meals      Meal[]
+  syncEvents SyncEvent[]
+  cheers     Cheer[]
 }
 
-model DailyLog {
-  id                String   @id @default(uuid())
-  userId            String
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  date              String   // Format: YYYY-MM-DD
-  steps             Int      @default(0)
-  activeMinutes     Int      @default(0)
-  caloriesBurned    Int      @default(0)
-  foodLog           String?  // Markdown list of meals or descriptions
-  caloriesConsumed  Int      @default(0)
-  proteinConsumed   Int      @default(0)
-  carbsConsumed     Int      @default(0)
-  fatConsumed       Int      @default(0)
+/// One workout from any source. Duplicates across sources (the same Apple Watch run
+/// arriving via Strava and Apple Health) are resolved at read time by time overlap.
+model Activity {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// strava | apple | android | manual
+  source      String
+  /// Id from the source (Strava activity id, Health record id, ...) — used for upserts.
+  externalId  String
+  /// Canonical activity key from src/lib/activities.ts (run, walk, strength, ...)
+  type        String
+  /// Original type label from the source, for display/debugging.
+  rawType     String?
+  title       String?
+  startTime   DateTime
+  /// Moving/active duration in seconds.
+  durationSec Int
+  distanceM   Float?
+  calories    Float?
+  avgHr       Float?
+  /// Local calendar day of the athlete (YYYY-MM-DD) when the activity started.
+  localDate   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  cheers      Cheer[]
 
-  @@unique([userId, date])
+  @@unique([userId, source, externalId])
+  @@index([localDate])
 }
 
-model Workout {
-  id             String   @id @default(uuid())
-  userId         String
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  date           String   // Format: YYYY-MM-DD
-  title          String
-  type           String   // e.g., Run, Ride, WeightTraining, Yoga
-  duration       Int      // In minutes
-  distance       Float    // In meters
-  avgHeartRate   Float?
-  calories       Int?
-  relativeEffort Int?     // Strava's Relative Effort
-  source         String   // "strava" or "manual"
-  createdAt      DateTime @default(now())
+/// Raw step counts. Daily steps = max over sources of the per-source sum, so a phone
+/// and a watch writing the same steps are not double counted.
+model StepEntry {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate String
+  /// e.g. "apple", "android:com.sec.android.app.shealth", "manual"
+  sourceKey String
+  /// Upsert key within the source (record id, bucket start time, or "daily").
+  recordKey String
+  count     Int
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, sourceKey, recordKey])
+  @@index([localDate])
 }
 
-model DailyScore {
-  id            String   @id @default(uuid())
-  userId            String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  date          String   // Format: YYYY-MM-DD
-  score         Int      // Range: 0 - 100
-  rationale     String   // Explanation of the score
-  socialMessage String   // Roast or boast text for the public feed
-  createdAt     DateTime @default(now())
+/// Optional food journal (only shown when food logging is switched on).
+model Meal {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate String
+  text      String
+  createdAt DateTime @default(now())
 
-  @@unique([userId, date])
+  @@index([localDate])
+}
+
+/// Log of every sync delivery, so people can see "last synced 5 min ago via Strava".
+model SyncEvent {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// strava | apple | android | shortcut | manual
+  source    String
+  ok        Boolean
+  summary   String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// A 👏 from one friend on another friend's activity.
+model Cheer {
+  id         String   @id @default(uuid())
+  activityId String
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  fromUserId String
+  fromUser   User     @relation(fields: [fromUserId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([activityId, fromUserId])
+}
+
+/// Challenge settings (name, dates, food toggle). Key/value so new settings need no migration.
+model Setting {
+  key   String @id
+  value String
 }

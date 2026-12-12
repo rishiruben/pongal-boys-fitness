@@ -5,12 +5,10 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p ${PORT:-8050}",
     "lint": "eslint",
-    "seed": "tsx scripts/seed.ts",
-    "evaluate-day": "tsx scripts/evaluate-day.ts",
-    "save-scores": "tsx scripts/save-scores.ts",
-    "test-loop": "tsx scripts/test-ai-loop.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "db:migrate": "prisma migrate deploy"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.9.1",

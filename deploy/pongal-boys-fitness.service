@@ -1,0 +1,18 @@
+[Unit]
+Description=Pongal Boys Fitness (Next.js production, port 8050)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/workspace/pongal-boys-fitness
+Environment=NODE_ENV=production
+Environment=PORT=8050
+Environment=PATH=%h/.hermes/node/bin:/usr/bin:/bin
+ExecStartPre=%h/.hermes/node/bin/npx prisma migrate deploy
+ExecStart=%h/.hermes/node/bin/node node_modules/next/dist/bin/next start -p 8050 -H 0.0.0.0
+Restart=always
+RestartSec=5
+MemoryMax=700M
+
+[Install]
+WantedBy=default.target

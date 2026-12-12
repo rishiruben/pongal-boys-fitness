@@ -1,0 +1,6 @@
+[Unit]
+Description=Pongal Boys Fitness: enable Tailscale Funnel when allowed
+
+[Service]
+Type=oneshot
+ExecStart=%h/workspace/pongal-boys-fitness/deploy/funnel-up.sh

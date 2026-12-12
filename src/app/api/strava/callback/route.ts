@@ -1,69 +1,37 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import prisma from "@/lib/db";
+import { currentUser } from "@/lib/session";
+import { backfill, exchangeCode, publicBaseUrl } from "@/lib/strava";
+import { logSync } from "@/lib/ingest";
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const code = searchParams.get("code");
-  const userId = searchParams.get("state"); // state holds our userId
-  const isMock = searchParams.get("mock") === "true" || !process.env.STRAVA_CLIENT_SECRET;
-
-  if (!code || !userId) {
-    return NextResponse.json({ error: "Authorization code and state are required" }, { status: 400 });
-  }
-
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+export async function GET(req: NextRequest) {
+  const base = publicBaseUrl(req.nextUrl.origin);
+  const code = req.nextUrl.searchParams.get("code");
+  const error = req.nextUrl.searchParams.get("error");
+  const scope = req.nextUrl.searchParams.get("scope") ?? "";
+  const user = await currentUser();
+  if (!user) return NextResponse.redirect(`${base}/`);
+  if (error || !code) return NextResponse.redirect(`${base}/sync?strava=cancelled`);
+  if (!scope.includes("activity:read")) return NextResponse.redirect(`${base}/sync?strava=need-activity-scope`);
 
   try {
-    if (isMock) {
-      // Mock exchange
-      await prisma.user.update({
-        where: { id: userId },
-        data: {
-          stravaAccessToken: "mock_access_token_abc123",
-          stravaRefreshToken: "mock_refresh_token_xyz789",
-          stravaExpiresAt: Math.floor(Date.now() / 1000) + 3600 * 24, // 24 hours
-          stravaAthleteId: "mock_athlete_9999",
-        },
-      });
-
-      return NextResponse.redirect(`${baseUrl}/?userId=${userId}&connected=strava-mock`);
+    const t = await exchangeCode(code);
+    const athleteId = t.athlete ? String(t.athlete.id) : null;
+    if (athleteId) {
+      // One Strava account can only be linked to one person.
+      await prisma.user.updateMany({ where: { stravaAthleteId: athleteId, NOT: { id: user.id } }, data: { stravaAthleteId: null, stravaAccessToken: null, stravaRefreshToken: null } });
     }
-
-    // Real exchange
-    const clientId = process.env.STRAVA_CLIENT_ID;
-    const clientSecret = process.env.STRAVA_CLIENT_SECRET;
-
-    const res = await fetch("https://www.strava.com/oauth/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        client_id: clientId,
-        client_secret: clientSecret,
-        code,
-        grant_type: "authorization_code",
-      }),
-    });
-
-    const data = await res.json();
-
-    if (data.errors || !data.access_token) {
-      console.error("Strava token exchange failed:", data);
-      return NextResponse.json({ error: "Failed to exchange token with Strava" }, { status: 500 });
-    }
-
     await prisma.user.update({
-      where: { id: userId },
-      data: {
-        stravaAccessToken: data.access_token,
-        stravaRefreshToken: data.refresh_token,
-        stravaExpiresAt: data.expires_at,
-        stravaAthleteId: String(data.athlete.id),
-      },
+      where: { id: user.id },
+      data: { stravaAthleteId: athleteId, stravaAccessToken: t.access_token, stravaRefreshToken: t.refresh_token, stravaExpiresAt: t.expires_at },
     });
-
-    return NextResponse.redirect(`${baseUrl}/?userId=${userId}&connected=strava`);
-  } catch (error: any) {
-    console.error("Error in Strava callback:", error);
-    return NextResponse.json({ error: "Internal server error during Strava authentication" }, { status: 500 });
+    await backfill(user.id).catch((e) => logSync(user.id, "strava", false, `Connected, but the first import failed: ${(e as Error).message}`));
+    return NextResponse.redirect(`${base}/sync?strava=connected`);
+  } catch (e) {
+    const msg = (e as Error).message;
+    await logSync(user.id, "strava", false, msg);
+    // Strava apps in "Single Player Mode" reject everyone except the app owner.
+    const limited = /limit|capacity|403/i.test(msg);
+    return NextResponse.redirect(`${base}/sync?strava=${limited ? "capacity" : "failed"}`);
   }
 }

@@ -1,0 +1,26 @@
+"use client";
+
+import { useState } from "react";
+
+/** Native share sheet on phones (WhatsApp, Messages); copies the link elsewhere. */
+export default function ShareButton({ url, text, label = "Share invite" }: { url: string; text: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  async function share() {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: text, text, url });
+        return;
+      } catch {
+        /* cancelled */
+      }
+    }
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  }
+  return (
+    <button type="button" className="btn primary" onClick={share}>
+      {copied ? "Link copied ✓" : label}
+    </button>
+  );
+}

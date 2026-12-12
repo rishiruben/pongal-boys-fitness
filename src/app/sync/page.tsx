@@ -1,0 +1,197 @@
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import prisma from "@/lib/db";
+import { currentUser } from "@/lib/session";
+import { getSettings } from "@/lib/settings";
+import { publicBaseUrl, stravaConfigured } from "@/lib/strava";
+import { SOURCE_LABEL } from "@/lib/format";
+import { timeAgo } from "@/lib/time";
+import CopyButton from "@/components/CopyButton";
+import { disconnectStrava, rotateSyncLink } from "../actions";
+
+const STRAVA_MSG: Record<string, { ok: boolean; text: string }> = {
+  connected: { ok: true, text: "Strava is connected. New workouts will appear within a minute of uploading." },
+  cancelled: { ok: false, text: "Strava wasn't connected. Tap Connect Strava to try again." },
+  "need-activity-scope": { ok: false, text: "Strava needs the “View data about your activities” box ticked. Tap Connect Strava and leave it ticked." },
+  capacity: { ok: false, text: "Strava says this app has reached its athlete limit. Tell the organiser; use phone sync for now." },
+  failed: { ok: false, text: "Strava connection failed. Try again in a minute." },
+  "not-configured": { ok: false, text: "Strava isn't set up on this server yet. Use phone sync below." },
+};
+
+export default async function SyncPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const me = await currentUser();
+  if (!me) redirect("/");
+  const s = await getSettings();
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const base = publicBaseUrl(origin);
+  const syncUrl = `${base}/api/ingest/${me.syncToken}`;
+  const ua = h.get("user-agent") ?? "";
+  const platform: "ios" | "android" | "other" = /iPhone|iPad|iPod/i.test(ua) ? "ios" : /Android/i.test(ua) ? "android" : "other";
+  const events = await prisma.syncEvent.findMany({ where: { userId: me.id }, orderBy: { createdAt: "desc" }, take: 6 });
+  const lastBySource = await prisma.syncEvent.groupBy({ by: ["source"], where: { userId: me.id, ok: true }, _max: { createdAt: true } });
+  const stravaOn = Boolean(me.stravaRefreshToken);
+  const msg = sp.strava ? STRAVA_MSG[sp.strava] : null;
+  const live = lastBySource.filter((l) => l.source !== "manual");
+
+  const ios = (
+    <details className="card device" open={platform !== "android"}>
+      <summary>
+        <h2>iPhone steps</h2>
+        {live.some((l) => l.source === "apple") ? <span className="pill ok">Working</span> : null}
+      </summary>
+      {s.iosShortcutUrl ? (
+        <ol className="steps">
+          <li>
+            Copy your sync link: <CopyButton text={syncUrl} label="Copy sync link" className="btn small" />
+          </li>
+          <li>
+            <a className="btn small primary" href={s.iosShortcutUrl}>
+              Get the Pongal Sync shortcut
+            </a>{" "}
+            and tap <em>Add Shortcut</em>. Paste your link when it asks.
+          </li>
+          <li>Run it once from the Shortcuts app and tap <em>Allow</em> for Health.</li>
+          <li>
+            In Shortcuts, open <em>Automation</em> → <em>+</em> → <em>App</em> → choose <em>WhatsApp</em> → <em>Is Closed</em> → <em>Run Immediately</em> → pick <em>Pongal Sync</em>.
+          </li>
+        </ol>
+      ) : (
+        <ol className="steps">
+          <li>
+            Copy your sync link: <CopyButton text={syncUrl} label="Copy sync link" className="btn small" />
+          </li>
+          <li>
+            Open <em>Shortcuts</em> → <em>+</em>. Add <em>Find Health Samples</em>: Type <em>Steps</em>, Start Date <em>is today</em>, Group By <em>Day</em>.
+          </li>
+          <li>
+            Add <em>Get Contents of URL</em>. Paste your link, tap <em>Show More</em>: Method <em>POST</em>, Request Body <em>JSON</em>, add a Number field <em>steps</em> set to <em>Health Samples</em>.
+          </li>
+          <li>Name it Pongal Sync and run it once. Tap <em>Allow</em> for Health. Your steps should show on the board.</li>
+          <li>
+            Open <em>Automation</em> → <em>+</em> → <em>App</em> → <em>WhatsApp</em> → <em>Is Closed</em> → <em>Run Immediately</em> → <em>Pongal Sync</em>. Now it syncs every time you close WhatsApp.
+          </li>
+        </ol>
+      )}
+      <p className="fine">
+        iPhone only lets apps read Health while the phone is unlocked, which is why it runs after WhatsApp instead of on a timer. If you already pay for Health Auto Export or Health Webhook, paste the same link there instead.
+      </p>
+    </details>
+  );
+
+  const android = (
+    <details className="card device" open={platform === "android"}>
+      <summary>
+        <h2>Android steps and workouts</h2>
+        {live.some((l) => l.source === "android") ? <span className="pill ok">Working</span> : null}
+      </summary>
+      <ol className="steps">
+        <li>
+          Install{" "}
+          <a href="https://play.google.com/store/apps/details?id=com.hcwebhook.app" target="_blank" rel="noreferrer">
+            HC Webhook ↗
+          </a>{" "}
+          (it reads Health Connect, where Samsung Health, Fitbit, Google Fit and most watches save data).
+        </li>
+        <li>Open it, allow Health Connect access for Steps and Exercise.</li>
+        <li>
+          Copy your sync link: <CopyButton text={syncUrl} label="Copy sync link" className="btn small" /> and add it as a webhook URL.
+        </li>
+        <li>Set the sync interval to 30 minutes and tap Sync now once.</li>
+      </ol>
+      <p className="fine">Workouts also come through this way, so Strava is optional on Android.</p>
+    </details>
+  );
+
+  return (
+    <>
+      <header className="page-head">
+        <h1>{sp.welcome ? `Welcome, ${me.name}!` : "Sync"}</h1>
+        <p className="sub">{sp.welcome ? "One last step: connect your data so points come in on their own." : "Set this up once and your points update on their own."}</p>
+      </header>
+
+      {msg ? <p className={msg.ok ? "banner ok" : "banner warn"}>{msg.text}</p> : null}
+
+      <section className="card status">
+        <h2>Status</h2>
+        {live.length === 0 && !stravaOn ? (
+          <p className="empty">Nothing connected yet. Pick one option below.</p>
+        ) : (
+          <ul className="status-list">
+            {stravaOn && !live.some((l) => l.source === "strava") ? (
+              <li>
+                <span className="pill ok">Strava</span> connected, waiting for your next workout
+              </li>
+            ) : null}
+            {live.map((l) => (
+              <li key={l.source}>
+                <span className="pill ok">{SOURCE_LABEL[l.source] ?? l.source}</span> last sync {l._max.createdAt ? timeAgo(l._max.createdAt) : "never"}
+              </li>
+            ))}
+          </ul>
+        )}
+        {events.length ? (
+          <details className="more">
+            <summary>Recent sync activity</summary>
+            <ul className="log">
+              {events.map((e) => (
+                <li key={e.id} className={e.ok ? "" : "bad"}>
+                  <span className="sub">{timeAgo(e.createdAt)}</span> {e.summary}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+      </section>
+
+      <section className="card device">
+        <div className="device-head">
+          <h2>Workouts via Strava</h2>
+          {stravaOn ? <span className="pill ok">Connected</span> : null}
+        </div>
+        <p>Works with Apple Watch, Garmin, Fitbit, Samsung, Coros, Peloton and Zwift: anything that already uploads to Strava.</p>
+        {stravaOn ? (
+          <form action={disconnectStrava}>
+            <button className="btn ghost small">Disconnect Strava</button>
+          </form>
+        ) : (await stravaConfigured()) ? (
+          <a className="btn strava" href="/api/strava/connect">
+            Connect Strava
+          </a>
+        ) : (
+          <p className="fine">Strava isn&apos;t set up on this server yet.</p>
+        )}
+        <p className="fine">Apple Watch: in the Strava app, open Settings → Applications, Services, and Devices → Health, and turn on workout uploads.</p>
+      </section>
+
+      {platform === "android" ? (
+        <>
+          {android}
+          {ios}
+        </>
+      ) : (
+        <>
+          {ios}
+          {android}
+        </>
+      )}
+
+      <section className="card">
+        <details>
+          <summary>
+            <h2>Your sync link</h2>
+          </summary>
+          <p className="sub">Phone apps send your data here. It only adds data to your account, so don&apos;t post it in the group.</p>
+          <div className="link-box">
+            <code>{syncUrl.replace(/^https?:\/\//, "")}</code>
+            <CopyButton text={syncUrl} />
+          </div>
+          <form action={rotateSyncLink}>
+            <button className="link-btn">Make a new link (the old one stops working)</button>
+          </form>
+        </details>
+      </section>
+    </>
+  );
+}
