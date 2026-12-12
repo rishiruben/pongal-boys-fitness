@@ -160,6 +160,9 @@ export default async function MePage() {
       <section className="card">
         <h2>Open on another device</h2>
         <p className="sub">This link signs you in anywhere. Keep it to yourself.</p>
+        <p className="fine">
+          Tip: add Pongal Fit to your home screen (Safari: Share → Add to Home Screen; Chrome: ⋮ → Add to Home screen). If it asks you to sign in there, paste this link.
+        </p>
         <div className="link-box">
           <code>{signInUrl.replace(/^https?:\/\//, "")}</code>
           <CopyButton text={signInUrl} label="Copy" />

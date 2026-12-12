@@ -59,8 +59,18 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 export function num(v: unknown): number | null {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (typeof v === "string") {
-    const n = Number(v.replace(/,/g, "").trim());
-    return v.trim() !== "" && Number.isFinite(n) ? n : null;
+    // "8,421", "8421 steps", "8421 count"; several lines (a Shortcuts list) are added up.
+    const parts = v.split(/[\n;]+/).map((p) => p.trim()).filter(Boolean);
+    if (!parts.length) return null;
+    let total = 0;
+    for (const p of parts) {
+      const m = p.match(/^(-?[\d,]*\.?\d+)\s*[a-z]*$/i);
+      if (!m) return null;
+      const n = Number(m[1].replace(/,/g, ""));
+      if (!Number.isFinite(n)) return null;
+      total += n;
+    }
+    return total;
   }
   if (isObj(v) && "qty" in v) return num(v.qty);
   return null;
@@ -88,6 +98,8 @@ function qtyToKcal(v: unknown): number | null {
 export function detectFormat(body: unknown): ParseResult["format"] {
   if (!isObj(body)) return "unknown";
   if (isObj(body.data) && (Array.isArray(body.data.metrics) || Array.isArray(body.data.workouts))) return "hae";
+  const primitiveSteps = Array.isArray(body.steps) && body.steps.every((x) => typeof x === "number" || typeof x === "string");
+  if (primitiveSteps) return "simple";
   if (Array.isArray(body.steps) || Array.isArray(body.exercise) || Array.isArray(body.exercise_sessions) || "app_version" in body) return "hcwebhook";
   if ("steps" in body || Array.isArray(body.days) || Array.isArray(body.workouts)) return "simple";
   return "unknown";
@@ -235,7 +247,10 @@ function parseSimple(body: Json, userTz: string, now: Date, out: ParseResult) {
     out.steps.push({ sourceKey, recordKey: `day:${date}`, localDate: date, count: Math.round(count) });
   };
 
-  if ("steps" in body && !Array.isArray(body.steps)) pushDay(body.date, body.steps);
+  if (Array.isArray(body.steps)) {
+    const nums = body.steps.map(num);
+    if (nums.length && nums.every((n) => n !== null)) pushDay(body.date, nums.reduce((a, b) => a! + b!, 0));
+  } else if ("steps" in body) pushDay(body.date, body.steps);
   for (const d of arr(body.days)) if (isObj(d)) pushDay(d.date, d.steps);
 
   for (const raw of arr(body.workouts)) {

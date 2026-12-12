@@ -106,3 +106,12 @@ test("junk is reported, not crashed on", () => {
   assert.equal(parsePayload({ foo: 1 }, NY, now).format, "unknown");
   assert.ok(parsePayload({ foo: 1 }, NY, now).warnings.length > 0);
 });
+
+test("Shortcuts quirks: units in the text and lists of numbers", () => {
+  assert.equal(parsePayload({ steps: "8421 steps" }, NY, now).steps[0].count, 8421);
+  assert.equal(parsePayload({ steps: "1,200\n800" }, NY, now).steps[0].count, 2000);
+  const r = parsePayload({ steps: [1200, "800"] }, NY, now);
+  assert.equal(r.format, "simple");
+  assert.equal(r.steps[0].count, 2000);
+  assert.equal(parsePayload({ steps: "lots" }, NY, now).steps.length, 0);
+});

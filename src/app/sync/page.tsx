@@ -7,6 +7,7 @@ import { publicBaseUrl, stravaConfigured } from "@/lib/strava";
 import { SOURCE_LABEL } from "@/lib/format";
 import { timeAgo } from "@/lib/time";
 import CopyButton from "@/components/CopyButton";
+import AutoRefresh from "@/components/AutoRefresh";
 import { disconnectStrava, rotateSyncLink } from "../actions";
 
 const STRAVA_MSG: Record<string, { ok: boolean; text: string }> = {
@@ -34,6 +35,9 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
   const stravaOn = Boolean(me.stravaRefreshToken);
   const msg = sp.strava ? STRAVA_MSG[sp.strava] : null;
   const live = lastBySource.filter((l) => l.source !== "manual");
+  const stravaReady = await stravaConfigured();
+  const isAdmin = me.id === s.adminUserId;
+  const lastOk = events.find((e) => e.ok);
 
   const ios = (
     <details className="card device" open={platform !== "android"}>
@@ -70,7 +74,7 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
           </li>
           <li>Name it Pongal Sync and run it once. Tap <em>Allow</em> for Health. Your steps should show on the board.</li>
           <li>
-            Open <em>Automation</em> → <em>+</em> → <em>App</em> → <em>WhatsApp</em> → <em>Is Closed</em> → <em>Run Immediately</em> → <em>Pongal Sync</em>. Now it syncs every time you close WhatsApp.
+            Open <em>Automation</em> → <em>+</em> → <em>App</em> → <em>WhatsApp</em> → <em>Is Closed</em> → <em>Run Immediately</em> → <em>Pongal Sync</em>. Now it syncs every time you close WhatsApp. Any app you open daily works.
           </li>
         </ol>
       )}
@@ -106,6 +110,7 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
+      <AutoRefresh seconds={15} />
       <header className="page-head">
         <h1>{sp.welcome ? `Welcome, ${me.name}!` : "Sync"}</h1>
         <p className="sub">{sp.welcome ? "One last step: connect your data so points come in on their own." : "Set this up once and your points update on their own."}</p>
@@ -131,6 +136,11 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
             ))}
           </ul>
         )}
+        {lastOk ? (
+          <p className="sub">
+            Latest: {lastOk.summary} · {timeAgo(lastOk.createdAt)}
+          </p>
+        ) : null}
         {events.length ? (
           <details className="more">
             <summary>Recent sync activity</summary>
@@ -145,26 +155,26 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         ) : null}
       </section>
 
-      <section className="card device">
-        <div className="device-head">
-          <h2>Workouts via Strava</h2>
-          {stravaOn ? <span className="pill ok">Connected</span> : null}
-        </div>
-        <p>Works with Apple Watch, Garmin, Fitbit, Samsung, Coros, Peloton and Zwift: anything that already uploads to Strava.</p>
-        {stravaOn ? (
-          <form action={disconnectStrava}>
-            <button className="btn ghost small">Disconnect Strava</button>
-          </form>
-        ) : (await stravaConfigured()) ? (
-          <a className="btn strava" href="/api/strava/connect">
-            Connect Strava
-          </a>
-        ) : (
-          <p className="fine">Strava isn&apos;t set up on this server yet.</p>
-        )}
-        <p className="fine">Apple Watch: in the Strava app, open Settings → Applications, Services, and Devices → Health, and turn on workout uploads.</p>
-      </section>
 
+      {stravaOn || stravaReady ? (
+        <section className="card device">
+          <div className="device-head">
+            <h2>Workouts via Strava</h2>
+            {stravaOn ? <span className="pill ok">Connected</span> : null}
+          </div>
+          <p>Works with Apple Watch, Garmin, Fitbit, Samsung, Coros, Peloton and Zwift: anything that already uploads to Strava.</p>
+          {stravaOn ? (
+            <form action={disconnectStrava}>
+              <button className="btn ghost small">Disconnect Strava</button>
+            </form>
+          ) : (
+            <a className="btn strava" href="/api/strava/connect">
+              Connect Strava
+            </a>
+          )}
+          <p className="fine">Apple Watch: in the Strava app, open Settings → Applications, Services, and Devices → Health, and turn on workout uploads.</p>
+        </section>
+      ) : null}
       {platform === "android" ? (
         <>
           {android}
@@ -176,6 +186,18 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
           {android}
         </>
       )}
+
+      {!stravaReady ? (
+        <p className="fine center">
+          {isAdmin ? (
+            <>
+              Strava isn&apos;t switched on yet. <a href="/settings">Set it up in Settings</a> (5 minutes).
+            </>
+          ) : (
+            "Strava connection is coming soon. Until then, phone sync keeps your steps counting, and you can add a workout by hand on the Me page."
+          )}
+        </p>
+      ) : null}
 
       <section className="card">
         <details>

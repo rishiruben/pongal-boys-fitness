@@ -31,7 +31,8 @@ async function ingest(user: NonNullable<Awaited<ReturnType<typeof userFor>>>, bo
   const label = parsed.source === "android" ? "Health Connect" : "Apple Health";
   const parts = [] as string[];
   if (summary.workouts) parts.push(`${summary.workouts} workout${summary.workouts === 1 ? "" : "s"}`);
-  if (summary.stepRecords) parts.push("steps");
+  if (parsed.steps.length === 1) parts.push(`${parsed.steps[0].count.toLocaleString("en-US")} steps`);
+  else if (summary.stepRecords) parts.push("steps");
   await logSync(user.id, parsed.source, true, parts.length ? `${label}: ${parts.join(" + ")}` : `${label}: connected (nothing new)`);
   return NextResponse.json({ ok: true, format: parsed.format, ...summary, warnings: parsed.warnings });
 }

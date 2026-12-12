@@ -6,6 +6,7 @@ import { publicBaseUrl } from "@/lib/strava";
 import { toggleCheer } from "./actions";
 import Leaderboard from "@/components/Leaderboard";
 import AutoRefresh from "@/components/AutoRefresh";
+import PasteLink from "@/components/PasteLink";
 import ShareButton from "@/components/ShareButton";
 import { duration, km, pts, SOURCE_LABEL, steps } from "@/lib/format";
 import { STEPS_DAILY_CAP, STEPS_PER_POINT } from "@/lib/activities";
@@ -43,7 +44,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             </div>
           </>
         ) : b.phase === "upcoming" ? (
-          <p className="hero-sub">Starts {formatDay(b.settings.startDate)}. Workouts from today on count once it begins.</p>
+          <p className="hero-sub">Starts {formatDay(b.settings.startDate)}. Set up sync now, and everything from that day on counts.</p>
         ) : (
           <p className="hero-sub">Finished on {formatDay(b.settings.endDate)}. Final standings below.</p>
         )}
@@ -159,8 +160,9 @@ async function SignedOut({ invalid }: { invalid: boolean }) {
           <strong>New here?</strong> Open the invite link from the group chat to join.
         </p>
         <p>
-          <strong>Joined on another phone?</strong> Open your personal sign-in link. You can find it on the Me tab of the phone you joined on.
+          <strong>Already joined?</strong> Open your personal sign-in link, or paste it below. It&apos;s on the Me tab wherever you joined, and the organiser can resend it.
         </p>
+        <PasteLink />
       </div>
     </section>
   );
