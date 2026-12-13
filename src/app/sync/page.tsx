@@ -127,21 +127,27 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         <h2>Android steps and workouts</h2>
         {live.some((l) => l.source === "android") ? <span className="pill ok">Working</span> : null}
       </summary>
+      <p className="sub">Uses HC Webhook, which reads Health Connect, where Samsung Health, Fitbit, Google Fit and most watches save data. About five minutes, once.</p>
       <ol className="steps">
         <li>
-          Install{" "}
-          <a href="https://play.google.com/store/apps/details?id=com.hcwebhook.app" target="_blank" rel="noreferrer">
-            HC Webhook ↗
-          </a>
-          . It reads Health Connect, where Samsung Health, Fitbit, Google Fit and most watches save data.
+          <a className="btn small primary" href="https://github.com/mcnaveen/health-connect-webhook/releases/latest/download/app-foss-release.apk">
+            Download HC Webhook (free)
+          </a>{" "}
+          and open the file. When Android asks, allow your browser to install apps, and if Play Protect warns you, tap <em>Install anyway</em>.
         </li>
-        <li>Open it and allow Health Connect access for Steps and Exercise.</li>
+        <li>Open it and allow Health Connect access for Steps and Exercise, including access in the background.</li>
         <li>
           <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" /> Paste it in HC Webhook as the webhook URL.
         </li>
         <li>Set the sync interval to 30 minutes and tap Sync now once.</li>
       </ol>
-      <p className="fine">Workouts also come through this way, so Strava is optional on Android.</p>
+      <p className="fine">
+        This free copy comes straight from the developer&apos;s{" "}
+        <a href="https://github.com/mcnaveen/health-connect-webhook" target="_blank" rel="noreferrer">
+          open-source project
+        </a>
+        . The same app costs $14.99 on Google Play, which only adds automatic updates. It needs Android 12 or newer. Workouts come through too, so Strava is optional.
+      </p>
     </details>
   );
 
