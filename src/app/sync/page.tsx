@@ -75,6 +75,12 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
     </ol>
   );
 
+  const copy = (
+    <div className="step-action">
+      <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" />
+    </div>
+  );
+
   const ios = (
     <details className="card device" open={platform !== "android"}>
       <summary>
@@ -84,31 +90,71 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         <h2>iPhone steps and workouts</h2>
         {live.some((l) => l.source === "apple") ? <span className="pill ok">Working</span> : null}
       </summary>
-      <p className="sub">Uses Marrow, a free app that sends your Apple Health data here on its own. About five minutes, once.</p>
+      <p className="sub">Marrow is a free app that sends your Apple Health steps and workouts here every hour. Setup takes about five minutes, once.</p>
       <ol className="steps">
         <li>
-          <a className="btn small primary" href="https://apps.apple.com/us/app/marrow-health-export-ai/id6800819435" target="_blank" rel="noreferrer">
-            Get Marrow (free)
-          </a>{" "}
-          and allow it to read Apple Health. Steps and Workouts are the ones that matter.
+          <span className="step-title">Install Marrow</span>
+          <span className="step-body">
+            Open it. If it asks what to set up first, tap <em>Just look around</em>. When iPhone asks about Apple Health, tap <em>Turn On All</em>, then <em>Allow</em>.
+          </span>
+          <div className="step-action">
+            <a className="btn small primary" href="https://apps.apple.com/us/app/marrow-health-export-ai/id6800819435" target="_blank" rel="noreferrer">
+              Get Marrow (free)
+            </a>
+          </div>
         </li>
         <li>
-          <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" />
+          <span className="step-title">Copy your sync link</span>
+          <span className="step-body">It sends data to your account only. Treat it like a password.</span>
+          {copy}
         </li>
         <li>
-          In Marrow, open <em>Connects</em> → <em>Exports</em> → <em>Custom connection</em> (last in the list), turn on <em>Automated</em>, then tap <em>New Automation</em>. Paste your link as the <em>Address</em>, choose
-          Data <em>Workouts</em> and <em>JSON</em>, set it to every <em>1 hour</em>, and tap <em>Run now</em>.
+          <span className="step-title">Open Custom connection in Marrow</span>
+          <span className="step-body">
+            If the button doesn&apos;t open it, go to Marrow&apos;s <em>Connects</em> tab, then <em>Exports</em>, make sure <em>Automated</em> is on, and tap <em>Custom connection</em>. It sits on its
+            own below the list of apps.
+          </span>
+          <div className="step-action">
+            <a className="btn small" href="marrow://export/custom">
+              Open in Marrow
+            </a>
+          </div>
         </li>
         <li>
-          Back in <em>Custom connection</em>, tap <em>New Automation</em> again with the same link, this time with Data <em>Health metrics</em>. Tap <em>Run now</em>. That one carries your steps.
+          <span className="step-title">Add the workouts automation</span>
+          <span className="step-body">Tap <em>New Automation</em> and fill in:</span>
+          <dl className="fields">
+            <dt>Address</dt>
+            <dd>Paste your sync link</dd>
+            <dt>Data</dt>
+            <dd>Workouts, JSON</dd>
+            <dt>Cadence</dt>
+            <dd>Every 1 hour</dd>
+          </dl>
+          <span className="step-body">
+            Tap <em>Run now</em>. The line under it should say the data was delivered.
+          </span>
         </li>
         <li>
-          In iPhone <em>Settings</em> → <em>General</em> → <em>Background App Refresh</em>, leave Marrow on, and don&apos;t swipe Marrow away in the app switcher.
+          <span className="step-title">Add the steps automation</span>
+          <span className="step-body">
+            Go back to <em>Custom connection</em> and tap <em>New Automation</em> again. Fill it in the same way, except set Data to <em>Health metrics</em>, JSON. Tap <em>Run now</em>.
+          </span>
+        </li>
+        <li>
+          <span className="step-title">Let Marrow run in the background</span>
+          <span className="step-body">
+            In iPhone <em>Settings</em> → <em>General</em> → <em>Background App Refresh</em>, keep Marrow on. Don&apos;t swipe Marrow away in the app switcher.
+          </span>
+        </li>
+        <li className="step-done">
+          <span className="step-title">Check it worked</span>
+          <span className="step-body">Come back here. Within a minute, Status at the top of this page shows Apple Health with a recent sync time.</span>
         </li>
       </ol>
       <p className="fine">
-        iPhone hides Health data while the phone is locked, so new workouts arrive after you next unlock it, usually within the hour. Marrow&apos;s free plan allows three
-        automations; this uses two. If you already pay for Health Auto Export or Health Webhook, paste the same link there instead.
+        iPhone keeps Health data locked while the phone is locked, so a workout arrives after you next unlock, usually within the hour. Marrow&apos;s free plan allows three automations,
+        and this uses two. If you already pay for Health Auto Export or Health Webhook, paste the same link there instead.
       </p>
       <details className="more">
         <summary>Rather not install an app? Steps only, with a shortcut</summary>
@@ -127,26 +173,75 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         <h2>Android steps and workouts</h2>
         {live.some((l) => l.source === "android") ? <span className="pill ok">Working</span> : null}
       </summary>
-      <p className="sub">Uses HC Webhook, which reads Health Connect, where Samsung Health, Fitbit, Google Fit and most watches save data. About five minutes, once.</p>
+      <p className="sub">
+        HC Webhook is a free app that sends your steps and workouts here every 30 minutes. It reads Health Connect, where Samsung Health, Fitbit, Google Fit, Garmin and most
+        watches save their data. Setup takes about five minutes, once.
+      </p>
       <ol className="steps">
         <li>
-          <a className="btn small primary" href="https://github.com/mcnaveen/health-connect-webhook/releases/latest/download/app-foss-release.apk">
-            Download HC Webhook (free)
-          </a>{" "}
-          and open the file. When Android asks, allow your browser to install apps, and if Play Protect warns you, tap <em>Install anyway</em>.
+          <span className="step-title">Install HC Webhook</span>
+          <span className="step-body">
+            Open the downloaded file. If Android blocks it, tap <em>Settings</em>, turn on <em>Allow from this source</em>, go back and tap <em>Install</em>. If Play Protect warns you,
+            tap <em>More details</em>, then <em>Install anyway</em>.
+          </span>
+          <div className="step-action">
+            <a className="btn small primary" href="https://github.com/mcnaveen/health-connect-webhook/releases/latest/download/app-foss-release.apk">
+              Download HC Webhook (free)
+            </a>
+          </div>
         </li>
-        <li>Open it and allow Health Connect access for Steps and Exercise, including access in the background.</li>
         <li>
-          <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" /> Paste it in HC Webhook as the webhook URL.
+          <span className="step-title">Give it access to Health Connect</span>
+          <span className="step-body">
+            Open HC Webhook and tap <em>Grant Permissions</em>. Turn on <em>Steps</em> and <em>Exercise</em>, then tap <em>Allow</em>. If it asks about access in the background, allow
+            that too.
+          </span>
         </li>
-        <li>Set the sync interval to 30 minutes and tap Sync now once.</li>
+        <li>
+          <span className="step-title">Copy your sync link</span>
+          <span className="step-body">It sends data to your account only. Treat it like a password.</span>
+          {copy}
+        </li>
+        <li>
+          <span className="step-title">Set up the webhook</span>
+          <span className="step-body">Back in HC Webhook, fill in:</span>
+          <dl className="fields">
+            <dt>Webhook URL</dt>
+            <dd>Paste your sync link</dd>
+            <dt>Data types</dt>
+            <dd>Steps and Exercise</dd>
+            <dt>Sync mode</dt>
+            <dd>Interval, 30 minutes</dd>
+          </dl>
+          <span className="step-body">
+            Leave the local HTTP server off and tap <em>Save configuration</em>.
+          </span>
+        </li>
+        <li>
+          <span className="step-title">Send the first sync</span>
+          <span className="step-body">
+            Tap <em>Sync Now</em>. To confirm, open the menu (⋮), then <em>Webhook Log</em>. Status 200 means it arrived.
+          </span>
+        </li>
+        <li>
+          <span className="step-title">Keep it running</span>
+          <span className="step-body">
+            In Android <em>Settings</em> → <em>Apps</em> → <em>HC Webhook</em> → <em>Battery</em>, choose <em>Unrestricted</em>. Then, in Health Connect&apos;s <em>App permissions</em>,
+            check that your fitness app, such as Samsung Health or Fitbit, is allowed to write Steps and Exercise.
+          </span>
+        </li>
+        <li className="step-done">
+          <span className="step-title">Check it worked</span>
+          <span className="step-body">Come back here. Within a minute, Status at the top of this page shows Health Connect with a recent sync time.</span>
+        </li>
       </ol>
       <p className="fine">
-        This free copy comes straight from the developer&apos;s{" "}
+        HC Webhook needs Android 12 or newer. Health Connect is built into Android 14 and later; on Android 12 or 13, install Health Connect from the Play Store first. This free copy
+        comes straight from the developer&apos;s{" "}
         <a href="https://github.com/mcnaveen/health-connect-webhook" target="_blank" rel="noreferrer">
           open-source project
         </a>
-        . The same app costs $14.99 on Google Play, which only adds automatic updates. It needs Android 12 or newer. Workouts come through too, so Strava is optional.
+        . The same app costs $14.99 on Google Play, which only adds automatic updates. Workouts come through too, so Strava is optional.
       </p>
     </details>
   );
@@ -157,6 +252,7 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
       <header className="page-head">
         <h1>{sp.welcome ? `Welcome, ${me.name}` : "Sync"}</h1>
         <p className="sub">{sp.welcome ? "Connect your phone and your points come in on their own." : "Set this up once and points come in on their own."}</p>
+        {platform === "other" ? <p className="fine">Open this page on your phone to set up sync; the steps happen there.</p> : null}
       </header>
       {live.length === 0 && !stravaOn ? <Art name="sync" className="art-sync" /> : null}
 

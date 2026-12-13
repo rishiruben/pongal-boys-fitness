@@ -39,8 +39,9 @@
   --accent-soft: #e2f0f3;
 }
 
+/* Dark: follows the phone unless this device picked Light; data-mode="dark" forces it (Me → Appearance). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-mode="light"]) {
     --bg: #111113;
     --surface: #1a1a1d;
     --sunk: #151517;
@@ -57,23 +58,58 @@
     color-scheme: dark;
   }
 
-  [data-theme="violet"] {
+  :root:not([data-mode="light"])[data-theme="violet"] {
     --accent: #b9a2ff;
     --accent-ink: #1a1036;
     --accent-soft: #2a2342;
   }
 
-  [data-theme="raspberry"] {
+  :root:not([data-mode="light"])[data-theme="raspberry"] {
     --accent: #ff8fb3;
     --accent-ink: #36101f;
     --accent-soft: #3b1f2a;
   }
 
-  [data-theme="petrol"] {
+  :root:not([data-mode="light"])[data-theme="petrol"] {
     --accent: #62c6dc;
     --accent-ink: #061f26;
     --accent-soft: #163039;
   }
+}
+
+:root[data-mode="dark"] {
+  --bg: #111113;
+  --surface: #1a1a1d;
+  --sunk: #151517;
+  --ink: #ececee;
+  --ink-2: #a8a8ae;
+  --ink-3: #78787f;
+  --line: #2b2b30;
+  --bar: #3b3b41;
+  --danger: #f2877f;
+  --danger-soft: #3a1f1d;
+  --accent: #85a9ff;
+  --accent-ink: #0b1530;
+  --accent-soft: #1c2742;
+  color-scheme: dark;
+}
+
+:root[data-mode="dark"][data-theme="violet"] {
+  --accent: #b9a2ff;
+  --accent-ink: #1a1036;
+  --accent-soft: #2a2342;
+}
+
+:root[data-mode="dark"][data-theme="raspberry"] {
+  --accent: #ff8fb3;
+  --accent-ink: #36101f;
+  --accent-soft: #3b1f2a;
+}
+
+:root[data-mode="dark"][data-theme="petrol"] {
+  --accent: #62c6dc;
+  --accent-ink: #061f26;
+  --accent-soft: #163039;
 }
 
 *,
@@ -283,6 +319,10 @@ details > * + * {
   background: var(--sunk);
 }
 
+.seg form {
+  display: contents;
+}
+
 .seg button {
   min-height: 30px;
   padding: 0 12px;
@@ -391,10 +431,15 @@ details > * + * {
 }
 
 @media (prefers-color-scheme: dark) {
-  .avatar {
+  :where(:root:not([data-mode="light"])) .avatar {
     background: hsl(var(--h) 25% 24%);
     color: hsl(var(--h) 70% 84%);
   }
+}
+
+:where(:root[data-mode="dark"]) .avatar {
+  background: hsl(var(--h) 25% 24%);
+  color: hsl(var(--h) 70% 84%);
 }
 
 .avatar.me {
@@ -886,14 +931,81 @@ details.more > summary {
 
 .steps {
   display: grid;
-  gap: 12px;
-  padding-left: 20px;
+  gap: 18px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
   font-size: 15px;
   line-height: 1.5;
 }
 
-.steps li::marker {
+.steps > li {
+  position: relative;
+  min-height: 24px;
+  padding-left: 36px;
+  counter-increment: step;
+}
+
+.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 600 13px/24px var(--font);
+  text-align: center;
+}
+
+.steps > li.step-done::before {
+  content: "";
+  background: var(--accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm-1.4 15.6-4.3-4.3 1.4-1.4 2.9 2.9 6-6 1.4 1.4z'/%3E%3C/svg%3E") center / 24px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm-1.4 15.6-4.3-4.3 1.4-1.4 2.9 2.9 6-6 1.4 1.4z'/%3E%3C/svg%3E") center / 24px no-repeat;
+}
+
+.step-title {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.step-body {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.step-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sunk);
+  font-size: 14px;
+}
+
+.fields dt {
   color: var(--ink-3);
+}
+
+.fields dd {
+  margin: 0;
+  color: var(--ink);
   font-weight: 500;
 }
 

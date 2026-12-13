@@ -13,7 +13,8 @@ import { AddWorkoutForm, MealForm, ProfileForm, StepsForm } from "@/components/f
 import CopyButton from "@/components/CopyButton";
 import Avatar from "@/components/Avatar";
 import Icon, { KindIcon } from "@/components/Icon";
-import { deleteActivity, signOut } from "../actions";
+import { getMode, MODES } from "@/lib/appearance";
+import { deleteActivity, setMode, signOut } from "../actions";
 
 const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -32,6 +33,7 @@ export default async function MePage() {
     ? await prisma.meal.findMany({ where: { userId: me.id, localDate: { gte: addDays(today, -1) } }, orderBy: { createdAt: "desc" } })
     : [];
   const isAdmin = b.settings.adminUserId === me.id;
+  const mode = await getMode();
   const kinds = pickerKinds().map(({ key, label, mode }) => ({ key, label, mode }));
 
   return (
@@ -159,6 +161,22 @@ export default async function MePage() {
           <p className="sub">Only needed when your phone isn&apos;t syncing. The highest count from any one source counts for the day.</p>
           <StepsForm today={today} />
         </details>
+      </section>
+
+      <section className="card">
+        <div className="card-head">
+          <h2>Appearance</h2>
+          <div className="seg" role="group" aria-label="Appearance">
+            {MODES.map((m) => (
+              <form key={m.key} action={setMode.bind(null, m.key)}>
+                <button className={mode === m.key ? "on" : undefined} aria-pressed={mode === m.key}>
+                  {m.label}
+                </button>
+              </form>
+            ))}
+          </div>
+        </div>
+        <p className="fine">Auto matches your phone. This changes only this device.</p>
       </section>
 
       <section className="card">

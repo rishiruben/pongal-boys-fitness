@@ -10,6 +10,7 @@ import { logSync, upsertActivities, upsertSteps } from "@/lib/ingest";
 import { isValidTimeZone, localDate } from "@/lib/time";
 import { ensureWebhookSubscription } from "@/lib/strava";
 import { isTheme } from "@/lib/themes";
+import { isMode, saveMode } from "@/lib/appearance";
 
 const clean = (v: FormDataEntryValue | null, max = 60) => String(v ?? "").trim().slice(0, max);
 
@@ -201,5 +202,12 @@ export async function setTheme(theme: string) {
   const s = await getSettings();
   if (me.id !== s.adminUserId || !isTheme(theme)) return;
   await saveSettings({ theme });
+  revalidatePath("/", "layout");
+}
+
+/** Light, dark or follow the phone. Per device, so it needs no account change. */
+export async function setMode(mode: string) {
+  if (!isMode(mode)) return;
+  await saveMode(mode);
   revalidatePath("/", "layout");
 }
