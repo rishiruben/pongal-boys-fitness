@@ -12,6 +12,7 @@ import { publicBaseUrl } from "@/lib/strava";
 import { AddWorkoutForm, MealForm, ProfileForm, StepsForm } from "@/components/forms";
 import CopyButton from "@/components/CopyButton";
 import Avatar from "@/components/Avatar";
+import Icon, { KindIcon } from "@/components/Icon";
 import { deleteActivity, signOut } from "../actions";
 
 const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -67,7 +68,9 @@ export default async function MePage() {
             );
           })}
         </div>
-        <p className="sub">{mine.streak > 0 ? `${mine.streak}-day streak. A day with ${ACTIVE_DAY_POINTS} or more points keeps it going.` : `A day with ${ACTIVE_DAY_POINTS} or more points starts a streak.`}</p>
+        <p className="sub streak-line">
+          <Icon name="flame" size={16} />
+          {mine.streak > 0 ? `${mine.streak}-day streak. A day with ${ACTIVE_DAY_POINTS} or more points keeps it going.` : `A day with ${ACTIVE_DAY_POINTS} or more points starts a streak.`}</p>
       </section>
 
       <section className="card">
@@ -96,6 +99,7 @@ export default async function MePage() {
                       : null;
               return (
                 <li key={a.id} className={s.duplicateOf ? "dup" : undefined}>
+                  <KindIcon kind={kind.key} />
                   <div className="feed-body">
                     <p className="feed-title">
                       <strong>{label}</strong>

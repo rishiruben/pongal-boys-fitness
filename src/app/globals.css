@@ -1,44 +1,78 @@
 /*
- * Pongal Boys Fitness. One neutral surface, one green accent, system type.
+ * Pongal Boys Fitness. One neutral surface, one accent colour, system type.
  * Spacing steps: 4, 8, 12, 16, 20, 24, 32, 48. Radii: 14 (cards), 10 (controls), 6 (small).
  */
 
+/* Neutrals are shared; the accent comes from <html data-theme>, set by the organiser in Settings. */
 :root {
-  --bg: #f4f4f1;
+  --bg: #f5f5f6;
   --surface: #ffffff;
-  --sunk: #f0f0ec;
-  --ink: #1a1c1b;
-  --ink-2: #565c59;
-  --ink-3: #868c88;
-  --line: #e2e3df;
-  --bar: #cfd2cd;
-  --accent: #166b4c;
-  --accent-ink: #ffffff;
-  --accent-soft: #e4efe9;
+  --sunk: #efeff1;
+  --ink: #18181b;
+  --ink-2: #55565c;
+  --ink-3: #86878d;
+  --line: #e3e3e7;
+  --bar: #cfd0d5;
   --danger: #b3261e;
   --danger-soft: #fbeceb;
   --strava: #fc5200;
+  --accent: #2457c5;
+  --accent-ink: #ffffff;
+  --accent-soft: #e6edfb;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light;
 }
 
+[data-theme="violet"] {
+  --accent: #6b45c9;
+  --accent-soft: #efe9fb;
+}
+
+[data-theme="raspberry"] {
+  --accent: #c12b5e;
+  --accent-soft: #fbe8ef;
+}
+
+[data-theme="petrol"] {
+  --accent: #0f6c83;
+  --accent-soft: #e2f0f3;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #101211;
-    --surface: #191c1a;
-    --sunk: #141715;
-    --ink: #ebece9;
-    --ink-2: #a6aca8;
-    --ink-3: #757c78;
-    --line: #2a2e2c;
-    --bar: #3a3f3c;
-    --accent: #56c491;
-    --accent-ink: #0b1a13;
-    --accent-soft: #1d3329;
+    --bg: #111113;
+    --surface: #1a1a1d;
+    --sunk: #151517;
+    --ink: #ececee;
+    --ink-2: #a8a8ae;
+    --ink-3: #78787f;
+    --line: #2b2b30;
+    --bar: #3b3b41;
     --danger: #f2877f;
     --danger-soft: #3a1f1d;
+    --accent: #85a9ff;
+    --accent-ink: #0b1530;
+    --accent-soft: #1c2742;
     color-scheme: dark;
+  }
+
+  [data-theme="violet"] {
+    --accent: #b9a2ff;
+    --accent-ink: #1a1036;
+    --accent-soft: #2a2342;
+  }
+
+  [data-theme="raspberry"] {
+    --accent: #ff8fb3;
+    --accent-ink: #36101f;
+    --accent-soft: #3b1f2a;
+  }
+
+  [data-theme="petrol"] {
+    --accent: #62c6dc;
+    --accent-ink: #061f26;
+    --accent-soft: #163039;
   }
 }
 
@@ -235,40 +269,6 @@ details > * + * {
   font-weight: 500;
 }
 
-.card .today-pts {
-  margin-top: 0;
-  color: var(--ink-2);
-  font-size: 17px;
-}
-
-.today-pts .num {
-  color: var(--ink);
-  font-size: 44px;
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-.today-facts {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.today-facts dt {
-  color: var(--ink-3);
-  font-size: 13px;
-}
-
-.today-facts dd {
-  font-size: 16px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
 .race {
   font-size: 15px;
 }
@@ -375,31 +375,44 @@ details > * + * {
 /* ---------- avatars ---------- */
 
 .avatar {
+  --h: 220;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--line);
   border-radius: 50%;
-  background: var(--sunk);
-  color: var(--ink-2);
+  background: hsl(var(--h) 60% 92%);
+  color: hsl(var(--h) 45% 32%);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
+@media (prefers-color-scheme: dark) {
+  .avatar {
+    background: hsl(var(--h) 25% 24%);
+    color: hsl(var(--h) 70% 84%);
+  }
+}
+
 .avatar.me {
-  border-color: transparent;
   background: var(--accent);
   color: var(--accent-ink);
 }
 
 .avatar.lg {
-  width: 48px;
-  height: 48px;
-  font-size: 16px;
+  width: 56px;
+  height: 56px;
+  font-size: 19px;
+}
+
+.avatar.sm {
+  width: 20px;
+  height: 20px;
+  font-size: 8px;
+  letter-spacing: 0;
 }
 
 .stack-avatars {
@@ -423,7 +436,7 @@ details > * + * {
 
 .feed li {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: start;
   gap: 12px;
   padding: 12px 0;
@@ -437,8 +450,18 @@ details > * + * {
   padding-bottom: 0;
 }
 
-.feed.mine li {
-  grid-template-columns: minmax(0, 1fr) auto;
+.feed-lead {
+  position: relative;
+  display: flex;
+  width: 40px;
+  height: 40px;
+}
+
+.feed-lead .avatar {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  box-shadow: 0 0 0 2px var(--surface);
 }
 
 .feed li.dup {
@@ -933,7 +956,7 @@ details.more > summary {
 }
 
 .rates td {
-  padding: 10px 0;
+  padding: 8px 0;
   border-top: 1px solid var(--line);
 }
 
@@ -974,6 +997,350 @@ details.more > summary {
   align-items: center;
   gap: 12px;
   margin-top: 20px;
+}
+
+/* ---------- icons and visual cues ---------- */
+
+.icon {
+  flex: none;
+}
+
+.kind-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.kind-tile.sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.kind-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.brand-tile.strava {
+  background: var(--strava);
+  color: #ffffff;
+}
+
+summary .brand-tile + h2,
+.card-head .brand-tile + h2 {
+  flex: 1;
+}
+
+.card-head:has(.brand-tile) {
+  justify-content: flex-start;
+}
+
+.ok-icon {
+  color: var(--accent);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0 4px;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.streak-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.streak-line .icon {
+  color: var(--accent);
+}
+
+/* today ring */
+
+.today-main {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.today-side {
+  min-width: 0;
+}
+
+.today-side > * + * {
+  margin-top: 4px;
+}
+
+.today-goal {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.today-side .race {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.ring {
+  position: relative;
+  flex: none;
+}
+
+.ring svg {
+  display: block;
+}
+
+.ring-track {
+  stroke: var(--sunk);
+}
+
+.ring-fill {
+  stroke: var(--accent);
+  transition: stroke-dashoffset 600ms ease-out;
+}
+
+.ring-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring-num {
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ring-unit {
+  margin-top: 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.card > .stat-tiles {
+  margin-top: 16px;
+}
+
+.stat-tiles li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--sunk);
+}
+
+.stat-icon {
+  display: flex;
+  margin-bottom: 6px;
+  color: var(--accent);
+}
+
+.stat-val {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.mini-bar {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.mini-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* leaderboard meter */
+
+.meter {
+  display: block;
+  height: 4px;
+  margin: 5px 0 4px;
+  border-radius: 2px;
+  background: var(--sunk);
+  overflow: hidden;
+}
+
+.row.me .meter {
+  background: var(--surface);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.55;
+}
+
+.row.lead .meter span,
+.row.me .meter span {
+  opacity: 1;
+}
+
+.row.lead .rank {
+  display: flex;
+  justify-content: center;
+}
+
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 8px;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* illustrations: mask images tinted by theme tokens */
+
+.art {
+  margin: 0 0 20px;
+  padding: 16px 24px 0;
+  border-radius: 20px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
+.art-canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+}
+
+.art-layer {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.art-layer.line {
+  background: var(--ink);
+}
+
+.art-layer.fill {
+  background: var(--accent);
+}
+
+.art-sync {
+  padding: 20px 24px;
+}
+
+.art-sync .art-canvas {
+  max-width: 260px;
+}
+
+.welcome .art {
+  margin-top: -24px;
+}
+
+/* colour picker */
+
+.swatches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.swatches form {
+  margin: 0;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 15px var(--font);
+  cursor: pointer;
+}
+
+.swatch.on {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.swatch-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+/* rules facts with icons */
+
+.facts li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.facts .icon {
+  margin-top: 1px;
+  color: var(--accent);
 }
 
 /* ---------- bottom nav ---------- */

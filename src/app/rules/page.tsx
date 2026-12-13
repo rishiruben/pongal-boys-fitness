@@ -3,6 +3,7 @@ import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
 import { getSettings } from "@/lib/settings";
 import { formatDay } from "@/lib/time";
 import { steps } from "@/lib/format";
+import Icon, { KindIcon } from "@/components/Icon";
 
 function rate(k: (typeof ACTIVITY_KINDS)[number]) {
   if (k.mode === "distance") return k.perPoint === 1 ? "1 per km" : `1 per ${k.perPoint} km`;
@@ -21,19 +22,34 @@ export default async function RulesPage() {
       <section className="card prose">
         <ul className="facts">
           <li>
+            <Icon name="shoe" />
+            <span>
             <strong>Steps:</strong> 1 point per {steps(STEPS_PER_POINT)} steps, up to {STEPS_DAILY_CAP} points a day (about {steps(STEPS_PER_POINT * STEPS_DAILY_CAP)} steps).
+            </span>
           </li>
           <li>
+            <Icon name="stopwatch" />
+            <span>
             <strong>Workouts:</strong> distance sports score by distance, everything else by minutes. Each workout has a cap, so one long session can&apos;t win the week.
+            </span>
           </li>
           <li>
-            <strong>Duplicates:</strong> a run that reaches both Strava and Apple Health counts once.
+            <Icon name="refresh" />
+            <span>
+              <strong>Duplicates:</strong> a run that reaches both Strava and Apple Health counts once.
+            </span>
           </li>
           <li>
-            <strong>Streak:</strong> a day with {ACTIVE_DAY_POINTS} or more points keeps your streak going.
+            <Icon name="flame" />
+            <span>
+              <strong>Streak:</strong> a day with {ACTIVE_DAY_POINTS} or more points keeps your streak going.
+            </span>
           </li>
           <li>
-            <strong>This week:</strong> resets every Monday. Overall runs {formatDay(s.startDate)} to {formatDay(s.endDate)}.
+            <Icon name="trophy" />
+            <span>
+              <strong>This week:</strong> resets every Monday. Overall runs {formatDay(s.startDate)} to {formatDay(s.endDate)}.
+            </span>
           </li>
         </ul>
       </section>
@@ -50,7 +66,12 @@ export default async function RulesPage() {
           <tbody>
             {common.map((k) => (
               <tr key={k.key}>
-                <td>{k.label}</td>
+                <td>
+                  <span className="kind-cell">
+                    <KindIcon kind={k.key} small />
+                    {k.label}
+                  </span>
+                </td>
                 <td>{rate(k)}</td>
                 <td>{k.cap}</td>
               </tr>
@@ -63,7 +84,12 @@ export default async function RulesPage() {
             <tbody>
               {rest.map((k) => (
                 <tr key={k.key}>
-                  <td>{k.label}</td>
+                  <td>
+                  <span className="kind-cell">
+                    <KindIcon kind={k.key} small />
+                    {k.label}
+                  </span>
+                </td>
                   <td>{rate(k)}</td>
                   <td>{k.cap}</td>
                 </tr>

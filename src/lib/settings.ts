@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import prisma from "./db";
+import { DEFAULT_THEME, isTheme, type ThemeKey } from "./themes";
 
 export interface ChallengeSettings {
   name: string;
@@ -18,6 +19,8 @@ export interface ChallengeSettings {
   adminUserId: string | null;
   /** iCloud link to the shared "Pongal Sync" Shortcut (set by the organiser once it exists). */
   iosShortcutUrl: string;
+  /** Accent colour for everyone (see lib/themes.ts). */
+  theme: ThemeKey;
 }
 
 export const DEFAULTS: Omit<ChallengeSettings, "joinCode"> = {
@@ -29,6 +32,7 @@ export const DEFAULTS: Omit<ChallengeSettings, "joinCode"> = {
   foodEnabled: false,
   adminUserId: null,
   iosShortcutUrl: process.env.IOS_SHORTCUT_URL || "",
+  theme: DEFAULT_THEME,
 };
 
 export function token(bytes = 16): string {
@@ -53,6 +57,7 @@ export async function getSettings(): Promise<ChallengeSettings> {
     joinCode,
     adminUserId: map.get("adminUserId") || null,
     iosShortcutUrl: map.get("iosShortcutUrl") || DEFAULTS.iosShortcutUrl,
+    theme: isTheme(map.get("theme")) ? (map.get("theme") as ThemeKey) : DEFAULTS.theme,
   };
 }
 

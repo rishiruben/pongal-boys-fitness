@@ -4,6 +4,7 @@ import { currentUser } from "@/lib/session";
 import prisma from "@/lib/db";
 import { JoinForm } from "@/components/forms";
 import Avatar from "@/components/Avatar";
+import Art from "@/components/Art";
 import { formatDay } from "@/lib/time";
 
 export default async function JoinPage({ params }: { params: Promise<{ code: string }> }) {
@@ -22,6 +23,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
   }
   return (
     <section className="welcome">
+      <Art name="hero" />
       <h1>{s.name}</h1>
       <p className="lead">
         {formatDay(s.startDate)} to {formatDay(s.endDate)}. Steps and workouts earn points, synced from your phone or Strava.

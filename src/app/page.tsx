@@ -10,8 +10,12 @@ import AutoRefresh from "@/components/AutoRefresh";
 import PasteLink from "@/components/PasteLink";
 import ShareButton from "@/components/ShareButton";
 import Avatar from "@/components/Avatar";
+import Icon, { KindIcon } from "@/components/Icon";
+import Ring from "@/components/Ring";
+import Art from "@/components/Art";
 import { listNames, ordinal, pts, steps, workoutLine } from "@/lib/format";
 import { STEPS_DAILY_CAP, STEPS_PER_POINT } from "@/lib/activities";
+import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
 import { daysBetween, formatDay, timeAgo } from "@/lib/time";
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -67,25 +71,45 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       ) : null}
 
       <section className="card today">
-        <p className="today-label">Today</p>
-        <p className="today-pts">
-          <span className="num">{pts(mine.today)}</span> {mine.today === 1 ? "point" : "points"}
-        </p>
-        <dl className="today-facts">
-          <div>
-            <dt>Steps</dt>
-            <dd>{steps(mine.todaySteps)}</dd>
+        <div className="today-main">
+          <Ring value={mine.today} max={ACTIVE_DAY_POINTS} label={`${pts(mine.today)} of ${ACTIVE_DAY_POINTS} points today`}>
+            <span className="ring-num">{pts(mine.today)}</span>
+            <span className="ring-unit">{mine.today === 1 ? "point" : "points"}</span>
+          </Ring>
+          <div className="today-side">
+            <p className="today-label">Today</p>
+            <p className="today-goal">
+              {mine.today >= ACTIVE_DAY_POINTS ? "Streak day done." : `${pts(ACTIVE_DAY_POINTS - mine.today)} more ${ACTIVE_DAY_POINTS - mine.today === 1 ? "point" : "points"} for a streak day.`}
+            </p>
+            {race ? <p className="race">{race}</p> : null}
           </div>
-          <div>
-            <dt>{stepPts >= STEPS_DAILY_CAP ? "Step points" : "Next point"}</dt>
-            <dd>{stepPts >= STEPS_DAILY_CAP ? "Maxed" : `${steps(STEPS_PER_POINT - (mine.todaySteps % STEPS_PER_POINT))} steps`}</dd>
-          </div>
-          <div>
-            <dt>Streak</dt>
-            <dd>{mine.streak} {mine.streak === 1 ? "day" : "days"}</dd>
-          </div>
-        </dl>
-        {race ? <p className="race">{race}</p> : null}
+        </div>
+        <ul className="stat-tiles">
+          <li>
+            <span className="stat-icon">
+              <Icon name="shoe" size={18} />
+            </span>
+            <span className="stat-val">{steps(mine.todaySteps)}</span>
+            <span className="stat-label">steps</span>
+            <span className="mini-bar" aria-hidden>
+              <span style={{ width: `${(stepPts / STEPS_DAILY_CAP) * 100}%` }} />
+            </span>
+          </li>
+          <li>
+            <span className="stat-icon">
+              <Icon name="target" size={18} />
+            </span>
+            <span className="stat-val">{stepPts >= STEPS_DAILY_CAP ? "Maxed" : steps(STEPS_PER_POINT - (mine.todaySteps % STEPS_PER_POINT))}</span>
+            <span className="stat-label">{stepPts >= STEPS_DAILY_CAP ? "step points" : "steps to next point"}</span>
+          </li>
+          <li>
+            <span className="stat-icon">
+              <Icon name="flame" size={18} />
+            </span>
+            <span className="stat-val">{mine.streak}</span>
+            <span className="stat-label">{mine.streak === 1 ? "day streak" : "days streak"}</span>
+          </li>
+        </ul>
       </section>
 
       <Leaderboard
@@ -106,7 +130,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <section className="card">
         <h2>Latest workouts</h2>
         {b.feed.length === 0 ? (
-          <p className="empty">No workouts yet. Synced and hand-added workouts show up here.</p>
+          <div className="empty-state">
+            <Icon name="activity" size={28} />
+            <p className="empty">No workouts yet. Synced and hand-added workouts show up here.</p>
+          </div>
         ) : (
           <ul className="feed">
             {b.feed.map((f) => {
@@ -116,7 +143,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
               const when = f.localDate === b.today ? (f.source === "manual" ? "Today" : timeAgo(f.startTime)) : formatDay(f.localDate);
               return (
                 <li key={f.id}>
-                  <Avatar name={f.userName} me={own} />
+                  <span className="feed-lead">
+                    <KindIcon kind={f.kindKey} />
+                    <Avatar name={f.userName} me={own} small />
+                  </span>
                   <div className="feed-body">
                     <p className="feed-title">
                       <strong>{own ? "You" : f.userName}</strong>
@@ -157,6 +187,7 @@ async function SignedOut({ invalid }: { invalid: boolean }) {
   const s = await getSettings();
   return (
     <section className="welcome">
+      <Art name="hero" />
       <h1>{s.name}</h1>
       {s.tagline ? <p className="lead">{s.tagline}</p> : null}
       {invalid ? <p className="form-error">That sign-in link didn&apos;t work. Ask the organiser to send yours again.</p> : null}

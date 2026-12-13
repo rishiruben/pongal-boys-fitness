@@ -9,6 +9,7 @@ import { currentUser, endSession, requireUser, startSession } from "@/lib/sessio
 import { logSync, upsertActivities, upsertSteps } from "@/lib/ingest";
 import { isValidTimeZone, localDate } from "@/lib/time";
 import { ensureWebhookSubscription } from "@/lib/strava";
+import { isTheme } from "@/lib/themes";
 
 const clean = (v: FormDataEntryValue | null, max = 60) => String(v ?? "").trim().slice(0, max);
 
@@ -192,4 +193,13 @@ export async function saveStravaApp(_: FormState, form: FormData): Promise<FormS
   }
   revalidatePath("/", "layout");
   return { ok: true, message: `Strava saved. Webhook: ${note}` };
+}
+
+/** Organiser picks the accent colour for everyone. */
+export async function setTheme(theme: string) {
+  const me = await requireUser();
+  const s = await getSettings();
+  if (me.id !== s.adminUserId || !isTheme(theme)) return;
+  await saveSettings({ theme });
+  revalidatePath("/", "layout");
 }

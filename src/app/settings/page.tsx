@@ -8,6 +8,8 @@ import { ChallengeForm, StravaAppForm } from "@/components/forms";
 import CopyButton from "@/components/CopyButton";
 import Avatar from "@/components/Avatar";
 import { timeAgo } from "@/lib/time";
+import { THEMES } from "@/lib/themes";
+import { setTheme } from "../actions";
 
 export default async function SettingsPage() {
   const me = await currentUser();
@@ -30,6 +32,20 @@ export default async function SettingsPage() {
         <div className="link-box">
           <code>{invite.replace(/^https?:\/\//, "")}</code>
           <CopyButton text={invite} />
+        </div>
+      </section>
+      <section className="card">
+        <h2>Colour</h2>
+        <p className="sub">Everyone in the group sees this colour.</p>
+        <div className="swatches">
+          {THEMES.map((t) => (
+            <form key={t.key} action={setTheme.bind(null, t.key)}>
+              <button className={`swatch${s.theme === t.key ? " on" : ""}`} aria-pressed={s.theme === t.key}>
+                <span className="swatch-dot" style={{ background: t.swatch }} />
+                {t.label}
+              </button>
+            </form>
+          ))}
         </div>
       </section>
       <section className="card">

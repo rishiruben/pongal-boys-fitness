@@ -30,7 +30,7 @@ export interface FeedItem {
   userId: string;
   userName: string;
   emoji: string;
-  kindEmoji: string;
+  kindKey: string;
   kindLabel: string;
   title: string | null;
   source: string;
@@ -136,7 +136,7 @@ export async function loadBoard(opts: { feedLimit?: number; viewerTz?: string } 
         userId: a.userId,
         userName: u?.name ?? "?",
         emoji: u?.emoji ?? "💪",
-        kindEmoji: kind.emoji,
+        kindKey: kind.key,
         kindLabel: kind.label,
         title: a.title,
         source: a.source,

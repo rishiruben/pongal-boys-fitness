@@ -8,6 +8,8 @@ import { SOURCE_LABEL } from "@/lib/format";
 import { timeAgo } from "@/lib/time";
 import CopyButton from "@/components/CopyButton";
 import AutoRefresh from "@/components/AutoRefresh";
+import Icon from "@/components/Icon";
+import Art from "@/components/Art";
 import { disconnectStrava, rotateSyncLink } from "../actions";
 
 const STRAVA_MSG: Record<string, { ok: boolean; text: string }> = {
@@ -42,6 +44,9 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
   const ios = (
     <details className="card device" open={platform !== "android"}>
       <summary>
+        <span className="brand-tile">
+          <Icon name="brand-apple" size={20} />
+        </span>
         <h2>iPhone steps</h2>
         {live.some((l) => l.source === "apple") ? <span className="pill ok">Working</span> : null}
       </summary>
@@ -87,6 +92,9 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
   const android = (
     <details className="card device" open={platform === "android"}>
       <summary>
+        <span className="brand-tile">
+          <Icon name="brand-android" size={20} />
+        </span>
         <h2>Android steps and workouts</h2>
         {live.some((l) => l.source === "android") ? <span className="pill ok">Working</span> : null}
       </summary>
@@ -115,6 +123,7 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         <h1>{sp.welcome ? `Welcome, ${me.name}` : "Sync"}</h1>
         <p className="sub">{sp.welcome ? "Connect your phone and your points come in on their own." : "Set this up once and points come in on their own."}</p>
       </header>
+      {live.length === 0 && !stravaOn ? <Art name="sync" className="art-sync" /> : null}
 
       {msg ? <p className={msg.ok ? "banner ok" : "banner warn"}>{msg.text}</p> : null}
 
@@ -126,11 +135,13 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
           <ul className="status-list">
             {stravaOn && !live.some((l) => l.source === "strava") ? (
               <li>
+                <Icon name="circle-check" size={18} className="ok-icon" />
                 <span className="pill ok">Strava</span> Connected. Waiting for your next workout.
               </li>
             ) : null}
             {live.map((l) => (
               <li key={l.source}>
+                <Icon name="circle-check" size={18} className="ok-icon" />
                 <span className="pill ok">{SOURCE_LABEL[l.source] ?? l.source}</span> Last sync {l._max.createdAt ? timeAgo(l._max.createdAt) : "never"}
               </li>
             ))}
@@ -159,6 +170,9 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
       {stravaOn || stravaReady ? (
         <section className="card device">
           <div className="card-head">
+            <span className="brand-tile strava">
+              <Icon name="brand-strava" size={20} />
+            </span>
             <h2>Workouts via Strava</h2>
             {stravaOn ? <span className="pill ok">Connected</span> : null}
           </div>
