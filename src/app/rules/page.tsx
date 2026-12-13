@@ -24,16 +24,16 @@ export default async function RulesPage() {
             <strong>Steps:</strong> 1 point per {steps(STEPS_PER_POINT)} steps, up to {STEPS_DAILY_CAP} points a day (about {steps(STEPS_PER_POINT * STEPS_DAILY_CAP)} steps).
           </li>
           <li>
-            <strong>Workouts:</strong> distance sports score by distance, everything else by minutes. Each workout has a cap, so one huge session can&apos;t win the week.
+            <strong>Workouts:</strong> distance sports score by distance, everything else by minutes. Each workout has a cap, so one long session can&apos;t win the week.
           </li>
           <li>
-            <strong>Same workout twice?</strong> If your watch sends a run to both Strava and Apple Health, it counts once.
+            <strong>Duplicates:</strong> a run that reaches both Strava and Apple Health counts once.
           </li>
           <li>
             <strong>Streak:</strong> a day with {ACTIVE_DAY_POINTS} or more points keeps your streak going.
           </li>
           <li>
-            <strong>Weekly race:</strong> resets every Monday. The overall table runs {formatDay(s.startDate)} to {formatDay(s.endDate)}.
+            <strong>This week:</strong> resets every Monday. Overall runs {formatDay(s.startDate)} to {formatDay(s.endDate)}.
           </li>
         </ul>
       </section>
@@ -44,15 +44,13 @@ export default async function RulesPage() {
             <tr>
               <th>Activity</th>
               <th>Points</th>
-              <th>Max / workout</th>
+              <th>Max per workout</th>
             </tr>
           </thead>
           <tbody>
             {common.map((k) => (
               <tr key={k.key}>
-                <td>
-                  {k.emoji} {k.label}
-                </td>
+                <td>{k.label}</td>
                 <td>{rate(k)}</td>
                 <td>{k.cap}</td>
               </tr>
@@ -65,9 +63,7 @@ export default async function RulesPage() {
             <tbody>
               {rest.map((k) => (
                 <tr key={k.key}>
-                  <td>
-                    {k.emoji} {k.label}
-                  </td>
+                  <td>{k.label}</td>
                   <td>{rate(k)}</td>
                   <td>{k.cap}</td>
                 </tr>
@@ -75,7 +71,7 @@ export default async function RulesPage() {
             </tbody>
           </table>
         </details>
-        <p className="fine">Rates follow GoJoe&apos;s published points table. A run without GPS distance (treadmill) scores by time instead.</p>
+        <p className="fine">Rates follow GoJoe&apos;s points table. A run without GPS distance, such as a treadmill run, scores by time.</p>
       </section>
     </>
   );

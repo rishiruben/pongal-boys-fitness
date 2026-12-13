@@ -8,18 +8,16 @@ export default function PasteLink() {
   const [error, setError] = useState("");
   const go = (e: React.FormEvent) => {
     e.preventDefault();
-    const text = value.trim();
-    const m = text.match(/\/(u|join)\/([A-Za-z0-9_-]{4,})/);
+    const m = value.trim().match(/\/(u|join)\/([A-Za-z0-9_-]{4,})/);
     if (!m) {
-      setError("That doesn't look like a Pongal link. It contains /u/ or /join/.");
+      setError("That isn't a sign-in link. Copy it again from the Me tab, or ask the organiser.");
       return;
     }
     window.location.href = `/${m[1]}/${m[2]}`;
   };
   const paste = async () => {
     try {
-      const t = await navigator.clipboard.readText();
-      setValue(t);
+      setValue(await navigator.clipboard.readText());
       setError("");
     } catch {
       setError("Long-press the box and choose Paste.");
@@ -28,8 +26,8 @@ export default function PasteLink() {
   return (
     <form onSubmit={go} className="stack">
       <label className="field">
-        <span>Paste your sign-in or invite link</span>
-        <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="https://…/u/…" autoComplete="off" autoCapitalize="off" />
+        <span>Your sign-in link</span>
+        <input value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
       </label>
       {error ? <p className="form-error">{error}</p> : null}
       <div className="two">
@@ -37,7 +35,7 @@ export default function PasteLink() {
           Paste
         </button>
         <button type="submit" className="btn primary">
-          Open
+          Sign in
         </button>
       </div>
     </form>

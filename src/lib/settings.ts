@@ -22,7 +22,7 @@ export interface ChallengeSettings {
 
 export const DEFAULTS: Omit<ChallengeSettings, "joinCode"> = {
   name: process.env.CHALLENGE_NAME || "Pongal Boys Fitness",
-  tagline: "Road to Pongal — every step counts",
+  tagline: "",
   startDate: process.env.CHALLENGE_START || "2026-12-13",
   endDate: process.env.CHALLENGE_END || "2027-01-14",
   timezone: process.env.CHALLENGE_TZ || "America/New_York",

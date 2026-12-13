@@ -20,7 +20,7 @@ export default function CopyButton({ text, label = "Copy", className = "btn" }: 
   }
   return (
     <button type="button" className={className} onClick={copy}>
-      {done ? "Copied ✓" : label}
+      {done ? "Copied" : label}
     </button>
   );
 }

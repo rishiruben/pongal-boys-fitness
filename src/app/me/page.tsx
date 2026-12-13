@@ -5,14 +5,16 @@ import prisma from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { loadBoard, personActivities } from "@/lib/board";
 import { getKind, pickerKinds } from "@/lib/activities";
-import { duration, km, pts, SOURCE_LABEL, steps } from "@/lib/format";
+import { duration, km, ordinal, pts, SOURCE_LABEL } from "@/lib/format";
+import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
 import { addDays, formatDay, localDate } from "@/lib/time";
 import { publicBaseUrl } from "@/lib/strava";
 import { AddWorkoutForm, MealForm, ProfileForm, StepsForm } from "@/components/forms";
 import CopyButton from "@/components/CopyButton";
+import Avatar from "@/components/Avatar";
 import { deleteActivity, signOut } from "../actions";
 
-const DAY_LETTERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
 export default async function MePage() {
   const me = await currentUser();
@@ -29,33 +31,35 @@ export default async function MePage() {
     ? await prisma.meal.findMany({ where: { userId: me.id, localDate: { gte: addDays(today, -1) } }, orderBy: { createdAt: "desc" } })
     : [];
   const isAdmin = b.settings.adminUserId === me.id;
-  const kinds = pickerKinds().map(({ key, label, emoji, mode }) => ({ key, label, emoji, mode }));
+  const kinds = pickerKinds().map(({ key, label, mode }) => ({ key, label, mode }));
 
   return (
     <>
       <header className="page-head with-avatar">
-        <span className="avatar big" aria-hidden>
-          {me.emoji}
-        </span>
+        <Avatar name={me.name} me large />
         <div>
           <h1>{me.name}</h1>
           <p className="sub">
-            {pts(mine.total)} points overall · #{mine.rankTotal} of {b.people.length}
+            {pts(mine.total)} points, {ordinal(mine.rankTotal)} of {b.people.length} overall
           </p>
         </div>
       </header>
 
       <section className="card">
-        <h2>This week</h2>
+        <div className="card-head">
+          <h2>This week</h2>
+          <span className="sub">{pts(mine.week)} points</span>
+        </div>
         <div className="week-chart">
           {mine.weekDays.map((v, i) => {
             const date = addDays(b.weekStart, i);
             const d = days?.get(date);
+            const future = date > today;
             return (
-              <div key={i} className={`wk${date === today ? " today" : ""}${date > today ? " future" : ""}`}>
+              <div key={i} className={`wk${date === today ? " today" : ""}${future ? " future" : ""}`}>
                 <span className="wk-val">{v > 0 ? pts(v) : ""}</span>
                 <span className="wk-bar">
-                  <span style={{ height: `${Math.max(v > 0 ? 6 : 2, (v / max) * 100)}%` }} />
+                  <span style={{ height: `${future ? 0 : Math.max(v > 0 ? 6 : 2, (v / max) * 100)}%` }} />
                 </span>
                 <span className="wk-day">{DAY_LETTERS[i]}</span>
                 <span className="wk-steps">{d?.steps ? `${Math.round(d.steps / 100) / 10}k` : ""}</span>
@@ -63,45 +67,50 @@ export default async function MePage() {
             );
           })}
         </div>
-        <p className="sub center">
-          {pts(mine.week)} points this week · {mine.streak > 0 ? `🔥 ${mine.streak}-day streak` : "no streak yet"}
-        </p>
+        <p className="sub">{mine.streak > 0 ? `${mine.streak}-day streak. A day with ${ACTIVE_DAY_POINTS} or more points keeps it going.` : `A day with ${ACTIVE_DAY_POINTS} or more points starts a streak.`}</p>
       </section>
 
       <section className="card">
-        <h2>Your workouts</h2>
+        <div className="card-head">
+          <h2>Your workouts</h2>
+          <a className="btn small" href="#add">
+            Add by hand
+          </a>
+        </div>
         {acts.length === 0 ? (
-          <p className="empty">
-            Nothing yet. Workouts appear here once your phone or Strava syncs, or <a href="#add">add one by hand</a>.
-          </p>
+          <p className="empty">Nothing yet. Workouts appear here after your phone or Strava syncs.</p>
         ) : (
           <ul className="feed mine">
             {acts.map((s) => {
               const a = s.activity;
               const kind = getKind(a.type);
-              const dist = km(a.distanceM);
+              const label = a.title && a.title !== kind.label ? a.title : kind.label;
+              const note = s.duplicateOf
+                ? "Counted once. The same workout also came from another app."
+                : s.capped
+                  ? `Capped at ${kind.cap} points, from ${pts(s.rawPoints)}.`
+                  : s.points === 0
+                    ? "Under 2 minutes, so no points."
+                    : a.localDate < b.settings.startDate
+                      ? "Before the challenge started, so it doesn't count."
+                      : null;
               return (
                 <li key={a.id} className={s.duplicateOf ? "dup" : undefined}>
-                  <span className="feed-emoji" aria-hidden>
-                    {kind.emoji}
-                  </span>
                   <div className="feed-body">
-                    <p>
-                      <strong>{a.title && a.title !== kind.label ? a.title : kind.label}</strong>
+                    <p className="feed-title">
+                      <strong>{label}</strong>
                     </p>
-                    <p className="sub">{[formatDay(a.localDate), dist, duration(a.durationSec), SOURCE_LABEL[a.source] ?? a.source].filter(Boolean).join(" · ")}</p>
-                    {s.duplicateOf ? <p className="note">Counted once: the same workout came from another app.</p> : null}
-                    {s.capped ? <p className="note">Capped at {kind.cap} points (would have been {pts(s.rawPoints)}).</p> : null}
-                    {!s.duplicateOf && s.points === 0 ? <p className="note">Under 2 minutes, so no points.</p> : null}
-                    {a.localDate < b.settings.startDate ? <p className="note">Before the challenge started, so it isn&apos;t in the totals.</p> : null}
+                    <p className="sub">
+                      {km(a.distanceM) ? `${km(a.distanceM)} in ` : ""}
+                      {duration(a.durationSec)} on {formatDay(a.localDate)}, {a.source === "manual" ? "added by hand" : `from ${SOURCE_LABEL[a.source] ?? a.source}`}
+                    </p>
+                    {note ? <p className="note">{note}</p> : null}
                   </div>
                   <div className="feed-side">
                     <span className="pts">{s.duplicateOf ? "0" : `+${pts(s.points)}`}</span>
                     {a.source === "manual" ? (
                       <form action={deleteActivity.bind(null, a.id)}>
-                        <button className="link-btn" aria-label="Delete this workout">
-                          Delete
-                        </button>
+                        <button className="link-btn danger">Delete</button>
                       </form>
                     ) : null}
                   </div>
@@ -131,9 +140,9 @@ export default async function MePage() {
       <section className="card" id="add">
         <details>
           <summary>
-            <h2>Add a workout by hand</h2>
+            <h2>Add a workout</h2>
           </summary>
-          <p className="sub">For anything your watch or phone didn&apos;t record.</p>
+          <p className="sub">For anything your phone or watch didn&apos;t record.</p>
           <AddWorkoutForm kinds={kinds} today={today} />
         </details>
       </section>
@@ -141,9 +150,9 @@ export default async function MePage() {
       <section className="card">
         <details>
           <summary>
-            <h2>Enter steps by hand</h2>
+            <h2>Enter steps</h2>
           </summary>
-          <p className="sub">Only needed if your phone isn&apos;t syncing. The highest number from any one source counts for the day.</p>
+          <p className="sub">Only needed when your phone isn&apos;t syncing. The highest count from any one source counts for the day.</p>
           <StepsForm today={today} />
         </details>
       </section>
@@ -153,20 +162,24 @@ export default async function MePage() {
           <summary>
             <h2>Profile</h2>
           </summary>
-          <ProfileForm name={me.name} emoji={me.emoji} timezone={me.timezone} />
+          <ProfileForm name={me.name} timezone={me.timezone} />
         </details>
       </section>
 
       <section className="card">
-        <h2>Open on another device</h2>
-        <p className="sub">This link signs you in anywhere. Keep it to yourself.</p>
-        <p className="fine">
-          Tip: add Pongal Fit to your home screen (Safari: Share → Add to Home Screen; Chrome: ⋮ → Add to Home screen). If it asks you to sign in there, paste this link.
-        </p>
-        <div className="link-box">
-          <code>{signInUrl.replace(/^https?:\/\//, "")}</code>
-          <CopyButton text={signInUrl} label="Copy" />
-        </div>
+        <details>
+          <summary>
+            <h2>Sign in on another device</h2>
+          </summary>
+          <p className="sub">Open this link on the other device. It signs in as you, so keep it private.</p>
+          <div className="link-box">
+            <code>{signInUrl.replace(/^https?:\/\//, "")}</code>
+            <CopyButton text={signInUrl} label="Copy" className="btn small" />
+          </div>
+          <p className="fine">
+            On iPhone, the home-screen app signs in separately from Safari. If it shows the sign-in page, paste this link there.
+          </p>
+        </details>
       </section>
 
       <div className="footer-actions">

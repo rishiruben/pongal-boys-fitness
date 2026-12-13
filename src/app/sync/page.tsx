@@ -48,7 +48,7 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
       {s.iosShortcutUrl ? (
         <ol className="steps">
           <li>
-            Copy your sync link: <CopyButton text={syncUrl} label="Copy sync link" className="btn small" />
+            <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" />
           </li>
           <li>
             <a className="btn small primary" href={s.iosShortcutUrl}>
@@ -64,7 +64,7 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
       ) : (
         <ol className="steps">
           <li>
-            Copy your sync link: <CopyButton text={syncUrl} label="Copy sync link" className="btn small" />
+            <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" />
           </li>
           <li>
             Open <em>Shortcuts</em> → <em>+</em>. Add <em>Find Health Samples</em>: Type <em>Steps</em>, Start Date <em>is today</em>, Group By <em>Day</em>.
@@ -95,12 +95,12 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
           Install{" "}
           <a href="https://play.google.com/store/apps/details?id=com.hcwebhook.app" target="_blank" rel="noreferrer">
             HC Webhook ↗
-          </a>{" "}
-          (it reads Health Connect, where Samsung Health, Fitbit, Google Fit and most watches save data).
+          </a>
+          . It reads Health Connect, where Samsung Health, Fitbit, Google Fit and most watches save data.
         </li>
-        <li>Open it, allow Health Connect access for Steps and Exercise.</li>
+        <li>Open it and allow Health Connect access for Steps and Exercise.</li>
         <li>
-          Copy your sync link: <CopyButton text={syncUrl} label="Copy sync link" className="btn small" /> and add it as a webhook URL.
+          <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" /> Paste it in HC Webhook as the webhook URL.
         </li>
         <li>Set the sync interval to 30 minutes and tap Sync now once.</li>
       </ol>
@@ -112,8 +112,8 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
     <>
       <AutoRefresh seconds={15} />
       <header className="page-head">
-        <h1>{sp.welcome ? `Welcome, ${me.name}!` : "Sync"}</h1>
-        <p className="sub">{sp.welcome ? "One last step: connect your data so points come in on their own." : "Set this up once and your points update on their own."}</p>
+        <h1>{sp.welcome ? `Welcome, ${me.name}` : "Sync"}</h1>
+        <p className="sub">{sp.welcome ? "Connect your phone and your points come in on their own." : "Set this up once and points come in on their own."}</p>
       </header>
 
       {msg ? <p className={msg.ok ? "banner ok" : "banner warn"}>{msg.text}</p> : null}
@@ -121,29 +121,29 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
       <section className="card status">
         <h2>Status</h2>
         {live.length === 0 && !stravaOn ? (
-          <p className="empty">Nothing connected yet. Pick one option below.</p>
+          <p className="empty">Nothing connected yet. Pick your phone below.</p>
         ) : (
           <ul className="status-list">
             {stravaOn && !live.some((l) => l.source === "strava") ? (
               <li>
-                <span className="pill ok">Strava</span> connected, waiting for your next workout
+                <span className="pill ok">Strava</span> Connected. Waiting for your next workout.
               </li>
             ) : null}
             {live.map((l) => (
               <li key={l.source}>
-                <span className="pill ok">{SOURCE_LABEL[l.source] ?? l.source}</span> last sync {l._max.createdAt ? timeAgo(l._max.createdAt) : "never"}
+                <span className="pill ok">{SOURCE_LABEL[l.source] ?? l.source}</span> Last sync {l._max.createdAt ? timeAgo(l._max.createdAt) : "never"}
               </li>
             ))}
           </ul>
         )}
         {lastOk ? (
           <p className="sub">
-            Latest: {lastOk.summary} · {timeAgo(lastOk.createdAt)}
+            Latest: {lastOk.summary}, {timeAgo(lastOk.createdAt)}
           </p>
         ) : null}
         {events.length ? (
           <details className="more">
-            <summary>Recent sync activity</summary>
+            <summary>Recent syncs</summary>
             <ul className="log">
               {events.map((e) => (
                 <li key={e.id} className={e.ok ? "" : "bad"}>
@@ -158,11 +158,11 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
 
       {stravaOn || stravaReady ? (
         <section className="card device">
-          <div className="device-head">
+          <div className="card-head">
             <h2>Workouts via Strava</h2>
             {stravaOn ? <span className="pill ok">Connected</span> : null}
           </div>
-          <p>Works with Apple Watch, Garmin, Fitbit, Samsung, Coros, Peloton and Zwift: anything that already uploads to Strava.</p>
+          <p>Any watch or app that uploads to Strava works, including Apple Watch, Garmin, Coros, Peloton and Zwift.</p>
           {stravaOn ? (
             <form action={disconnectStrava}>
               <button className="btn ghost small">Disconnect Strava</button>
@@ -204,7 +204,7 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
           <summary>
             <h2>Your sync link</h2>
           </summary>
-          <p className="sub">Phone apps send your data here. It only adds data to your account, so don&apos;t post it in the group.</p>
+          <p className="sub">Phone apps send your data to this link. Anyone with it can add data to your account, so keep it private.</p>
           <div className="link-box">
             <code>{syncUrl.replace(/^https?:\/\//, "")}</code>
             <CopyButton text={syncUrl} />

@@ -19,29 +19,10 @@ function Status({ state }: { state: FormState }) {
   return null;
 }
 
-const EMOJIS = ["💪", "🏃", "🚴", "🏋️", "🧘", "🏏", "⚽", "🏸", "🔥", "🦁", "🐯", "🐘", "🦚", "🌾", "🍯", "🥥", "🌶️", "🚀"];
-
 function useBrowserTimeZone() {
   const [tz, setTz] = useState("");
   useEffect(() => setTz(Intl.DateTimeFormat().resolvedOptions().timeZone || ""), []);
   return tz;
-}
-
-export function EmojiPicker({ name = "emoji", initial = "💪" }: { name?: string; initial?: string }) {
-  const [value, setValue] = useState(initial);
-  return (
-    <fieldset className="emoji-pick">
-      <legend>Pick your icon</legend>
-      <input type="hidden" name={name} value={value} />
-      <div className="emoji-grid">
-        {EMOJIS.map((e) => (
-          <button type="button" key={e} className={e === value ? "on" : ""} onClick={() => setValue(e)} aria-label={`Icon ${e}`} aria-pressed={e === value}>
-            {e}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
 }
 
 export function JoinForm({ code }: { code: string }) {
@@ -53,11 +34,10 @@ export function JoinForm({ code }: { code: string }) {
       <input type="hidden" name="timezone" value={tz} />
       <label className="field">
         <span>Your name</span>
-        <input name="name" autoComplete="given-name" required minLength={2} maxLength={30} placeholder="e.g. Arjun" />
+        <input name="name" autoComplete="given-name" required minLength={2} maxLength={30} />
       </label>
-      <EmojiPicker />
       <Status state={state} />
-      <Submit className="btn primary big">Join the challenge</Submit>
+      <Submit className="btn primary big">Join</Submit>
     </form>
   );
 }
@@ -65,7 +45,6 @@ export function JoinForm({ code }: { code: string }) {
 export interface KindOption {
   key: string;
   label: string;
-  emoji: string;
   mode: string;
 }
 
@@ -84,7 +63,7 @@ export function AddWorkoutForm({ kinds, today }: { kinds: KindOption[]; today: s
         <select name="type" value={type} onChange={(e) => setType(e.target.value)}>
           {kinds.map((k) => (
             <option key={k.key} value={k.key}>
-              {k.emoji} {k.label}
+              {k.label}
             </option>
           ))}
         </select>
@@ -92,12 +71,12 @@ export function AddWorkoutForm({ kinds, today }: { kinds: KindOption[]; today: s
       <div className="two">
         <label className="field">
           <span>Minutes</span>
-          <input name="minutes" type="number" inputMode="numeric" min={2} max={600} required placeholder="30" />
+          <input name="minutes" type="number" inputMode="numeric" min={2} max={600} required />
         </label>
         {kind?.mode === "distance" ? (
           <label className="field">
-            <span>Distance (km)</span>
-            <input name="km" type="number" inputMode="decimal" step="0.01" min={0} max={300} placeholder="optional" />
+            <span>Distance in km, optional</span>
+            <input name="km" type="number" inputMode="decimal" step="0.01" min={0} max={300} />
           </label>
         ) : null}
       </div>
@@ -118,7 +97,7 @@ export function StepsForm({ today }: { today: string }) {
       <div className="two">
         <label className="field">
           <span>Steps</span>
-          <input name="steps" inputMode="numeric" required placeholder="8,000" />
+          <input name="steps" inputMode="numeric" required />
         </label>
         <label className="field">
           <span>Day</span>
@@ -140,13 +119,13 @@ export function MealForm() {
   return (
     <form action={action} className="inline-form" ref={formRef}>
       <input name="text" aria-label="What did you eat?" placeholder="Idli, sambar, coffee" maxLength={200} required />
-      <Submit className="btn">Log</Submit>
+      <Submit className="btn">Add</Submit>
       <Status state={state} />
     </form>
   );
 }
 
-export function ProfileForm({ name, emoji, timezone }: { name: string; emoji: string; timezone: string }) {
+export function ProfileForm({ name, timezone }: { name: string; timezone: string }) {
   const [state, action] = useActionState(updateProfile, {});
   return (
     <form action={action} className="stack">
@@ -154,7 +133,6 @@ export function ProfileForm({ name, emoji, timezone }: { name: string; emoji: st
         <span>Name</span>
         <input name="name" defaultValue={name} required minLength={2} maxLength={30} />
       </label>
-      <EmojiPicker initial={emoji} />
       <label className="field">
         <span>Time zone</span>
         <input name="timezone" defaultValue={timezone} list="tz-list" />
@@ -201,10 +179,10 @@ export function ChallengeForm(props: { name: string; tagline: string; startDate:
         <input name="iosShortcutUrl" type="url" defaultValue={props.iosShortcutUrl} placeholder="https://www.icloud.com/shortcuts/…" />
       </label>
       <label className="check">
-        <input type="checkbox" name="foodEnabled" defaultChecked={props.foodEnabled} /> Food journal (no points, just for fun)
+        <input type="checkbox" name="foodEnabled" defaultChecked={props.foodEnabled} /> Food journal, no points
       </label>
       <label className="check">
-        <input type="checkbox" name="newInvite" /> Make a new invite link (the old one stops working)
+        <input type="checkbox" name="newInvite" /> New invite link. The old one stops working.
       </label>
       <Status state={state} />
       <Submit>Save settings</Submit>

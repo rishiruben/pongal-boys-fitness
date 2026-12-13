@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
   return {
     title: s.name,
-    description: s.tagline || "A friendly fitness challenge",
+    description: s.tagline || "Fitness challenge for friends",
     appleWebApp: { capable: true, title: "Pongal Fit", statusBarStyle: "default" },
   };
 }
@@ -19,8 +19,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fff8ec" },
-    { media: "(prefers-color-scheme: dark)", color: "#1c1710" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f4f1" },
+    { media: "(prefers-color-scheme: dark)", color: "#101211" },
   ],
 };
 

@@ -6,6 +6,7 @@ import { getSettings } from "@/lib/settings";
 import { publicBaseUrl, stravaConfigured } from "@/lib/strava";
 import { ChallengeForm, StravaAppForm } from "@/components/forms";
 import CopyButton from "@/components/CopyButton";
+import Avatar from "@/components/Avatar";
 import { timeAgo } from "@/lib/time";
 
 export default async function SettingsPage() {
@@ -44,18 +45,18 @@ export default async function SettingsPage() {
       </section>
       <section className="card">
         <h2>Members ({users.length})</h2>
-        <p className="sub">Resend someone&apos;s personal sign-in link if they lose it.</p>
+        <p className="sub">Copy someone&apos;s sign-in link to send it again if they lose it.</p>
         <ul className="members-list">
           {users.map((u) => (
             <li key={u.id}>
-              <span>
-                {u.emoji} {u.name}
+              <Avatar name={u.name} />
+              <span className="who">
+                <span className="name">{u.name}</span>
+                <span className="meta">
+                  {u.syncEvents[0] ? `Synced ${timeAgo(u.syncEvents[0].createdAt)}` : u.stravaRefreshToken ? "Strava connected" : "Never synced"}
+                </span>
               </span>
-              <span className="sub">
-                {u.stravaRefreshToken ? "Strava · " : ""}
-                {u.syncEvents[0] ? `synced ${timeAgo(u.syncEvents[0].createdAt)}` : "never synced"}
-              </span>
-              <CopyButton text={`${base}/u/${u.loginToken}`} label="Copy sign-in link" className="btn small" />
+              <CopyButton text={`${base}/u/${u.loginToken}`} label="Copy link" className="btn small" />
             </li>
           ))}
         </ul>
@@ -93,10 +94,10 @@ export default async function SettingsPage() {
       <section className="card">
         <details open={!s.iosShortcutUrl}>
           <summary>
-            <h2>iPhone Shortcut (build once, share with everyone)</h2>
+            <h2>Shared iPhone Shortcut</h2>
             <span className={`pill${s.iosShortcutUrl ? " ok" : ""}`}>{s.iosShortcutUrl ? "Shared" : "Not yet"}</span>
           </summary>
-          <p className="sub">With a shared shortcut, iPhone friends tap one link instead of building it themselves. It takes you about 5 minutes on your iPhone.</p>
+          <p className="sub">Build it once on your iPhone. Everyone else then installs it with one tap instead of building their own.</p>
           <ol className="steps">
             <li>
               Open <em>Shortcuts</em> → <em>+</em>. Name it <em>Pongal Sync</em>.
@@ -118,7 +119,7 @@ export default async function SettingsPage() {
         </details>
       </section>
 
-      <p className="fine center">Public address: {base}</p>
+      <p className="fine center">Public address {base}</p>
     </>
   );
 }

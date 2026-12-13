@@ -3,6 +3,7 @@ import { getSettings } from "@/lib/settings";
 import { currentUser } from "@/lib/session";
 import prisma from "@/lib/db";
 import { JoinForm } from "@/components/forms";
+import Avatar from "@/components/Avatar";
 import { formatDay } from "@/lib/time";
 
 export default async function JoinPage({ params }: { params: Promise<{ code: string }> }) {
@@ -10,31 +11,32 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
   const me = await currentUser();
   if (me) redirect("/");
   const s = await getSettings();
-  const members = await prisma.user.findMany({ select: { emoji: true, name: true }, orderBy: { createdAt: "asc" } });
+  const members = await prisma.user.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } });
   if (code !== s.joinCode) {
     return (
       <section className="welcome">
-        <div className="welcome-badge" aria-hidden>
-          🔗
-        </div>
-        <h1>This invite link has expired</h1>
-        <p className="lead">Ask someone in the group to share a fresh one from the app.</p>
+        <h1>This invite link no longer works</h1>
+        <p className="lead">Ask someone in the group to share the current link from the app.</p>
       </section>
     );
   }
   return (
     <section className="welcome">
-      <div className="welcome-badge" aria-hidden>
-        🏆
-      </div>
       <h1>{s.name}</h1>
       <p className="lead">
         {formatDay(s.startDate)} to {formatDay(s.endDate)}. Steps and workouts earn points, synced from your phone or Strava.
       </p>
       {members.length ? (
-        <p className="members">
-          {members.slice(0, 12).map((m) => m.emoji).join(" ")} {members.length} {members.length === 1 ? "person has" : "people have"} joined
-        </p>
+        <div className="members">
+          <span className="stack-avatars" aria-hidden>
+            {members.slice(0, 6).map((m) => (
+              <Avatar key={m.id} name={m.name} />
+            ))}
+          </span>
+          <span className="sub">
+            {members.length === 1 ? `${members[0].name} has joined` : `${members.length} people have joined`}
+          </span>
+        </div>
       ) : null}
       <div className="card">
         <JoinForm code={code} />

@@ -87,7 +87,7 @@ export async function addWorkout(_: FormState, form: FormData): Promise<FormStat
   await logSync(me.id, "manual", true, `Added ${kind.label.toLowerCase()} by hand`);
   revalidatePath("/");
   revalidatePath("/me");
-  return { ok: true, message: `${kind.emoji} Added ${minutes} min of ${kind.label.toLowerCase()}.` };
+  return { ok: true, message: `Added ${minutes} min of ${kind.label.toLowerCase()}.` };
 }
 
 /** Manual steps for a day — replaces any earlier manual entry for that day. */

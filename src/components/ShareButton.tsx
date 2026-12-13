@@ -19,8 +19,8 @@ export default function ShareButton({ url, text, label = "Share invite" }: { url
     setTimeout(() => setCopied(false), 1800);
   }
   return (
-    <button type="button" className="btn primary" onClick={share}>
-      {copied ? "Link copied ✓" : label}
+    <button type="button" className="btn small" onClick={share}>
+      {copied ? "Link copied" : label}
     </button>
   );
 }
