@@ -57,6 +57,24 @@ A self-hosted fitness and nutrition challenge board with automated Strava workou
 
 For full Ubuntu production hosting with PM2, Cloudflare Tunnel, and cron automation, see [DEPLOYMENT.md](./DEPLOYMENT.md).
 
+## Production on the home server (sandboxed)
+
+The live app is public through Tailscale Funnel, so it runs boxed in, away from everything else on the host:
+
+```
+internet ─► Tailscale Funnel (:443) ─► 127.0.0.1:8050  host bridge ─► app.sock ─┐
+                                                                                │  bubblewrap sandbox
+                       www.strava.com:443 ◄─ allow-listed CONNECT ◄─ egress.sock ◄┤  (own network namespace:
+                                                                                │   no LAN, no tailnet,
+                                                    Next.js on 127.0.0.1:3000 ◄─┘   no host services)
+```
+
+- `deploy/sandbox/sandbox.sh` starts `bridge.py host` and the app inside `bwrap`. The sandbox sees an empty home directory with only Node and this repo (read-only), plus writable `data/` and `.next/cache`. It cannot see `~/.hermes`, credentials, or other processes.
+- Outbound traffic is allowed only to `www.strava.com:443`, and only when it resolves to a public address.
+- Verify the box at any time: `APP_NAME=check LISTEN=127.0.0.1:18050 deploy/sandbox/sandbox.sh check`. Every line except the app's own files and Strava must say BLOCKED.
+- Units live in `deploy/systemd/` (copy to `~/.config/systemd/user/`). `pongal-funnel-off.timer` turns Funnel off on 2027-01-15 and keeps the app reachable inside the tailnet only.
+- Security headers are set in `next.config.ts`; Strava OAuth callbacks must carry the signed-in person's id as `state`.
+
 ## License
 
 MIT — see [LICENSE](./LICENSE) for details.

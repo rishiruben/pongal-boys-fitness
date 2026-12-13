@@ -1,0 +1,20 @@
+[Unit]
+Description=Pongal Boys Fitness (sandboxed; public only via Tailscale Funnel -> 127.0.0.1:8050)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/workspace/pongal-boys-fitness
+Environment=PATH=%h/.hermes/node/bin:/usr/bin:/bin
+Environment=APP_NAME=prod
+# Loopback only: the internet reaches it through Funnel, nothing on the LAN reaches it directly.
+Environment=LISTEN=127.0.0.1:8050
+ExecStartPre=%h/.hermes/node/bin/npx prisma migrate deploy
+# bubblewrap sandbox: no access to ~/.hermes or other files, processes, the LAN or the tailnet.
+ExecStart=%h/workspace/pongal-boys-fitness/deploy/sandbox/sandbox.sh
+Restart=always
+RestartSec=5
+MemoryMax=700M
+
+[Install]
+WantedBy=default.target

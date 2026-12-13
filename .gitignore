@@ -52,3 +52,6 @@ next-env.d.ts
 data/
 *.db
 *.db-journal
+
+# host-specific sandbox probe targets (LAN, tailnet, public hostname)
+deploy/sandbox/*.local.json

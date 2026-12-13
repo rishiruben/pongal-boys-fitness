@@ -12,6 +12,8 @@ export async function GET(req: NextRequest) {
   const user = await currentUser();
   if (!user) return NextResponse.redirect(`${base}/`);
   if (error || !code) return NextResponse.redirect(`${base}/sync?strava=cancelled`);
+  // The connect route sends the person's id as OAuth state; anything else is a forged callback.
+  if (req.nextUrl.searchParams.get("state") !== String(user.id)) return NextResponse.redirect(`${base}/sync?strava=failed`);
   if (!scope.includes("activity:read")) return NextResponse.redirect(`${base}/sync?strava=need-activity-scope`);
 
   try {

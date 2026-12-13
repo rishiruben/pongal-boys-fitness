@@ -1,0 +1,6 @@
+[Unit]
+Description=Pongal Boys Fitness: end public access (Funnel off, tailnet only)
+
+[Service]
+Type=oneshot
+ExecStart=%h/workspace/pongal-boys-fitness/deploy/funnel-off.sh
