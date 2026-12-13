@@ -129,3 +129,11 @@ test("activity names from every app map to the right kind", () => {
   ];
   for (const [raw, want] of cases) assert.equal(normalizeActivityType(raw), want, `normalizeActivityType(${JSON.stringify(raw)})`);
 });
+
+test("hand-added sessions are never merged with synced ones by clock time", () => {
+  const synced = act({ id: "s", source: "apple", type: "run" });
+  const manual = act({ id: "m", source: "manual", type: "strength", distanceM: null });
+  const r = scoreActivities([synced, manual]);
+  assert.equal(r.find((x) => x.activity.id === "m")!.duplicateOf, null);
+  assert.equal(r.find((x) => x.activity.id === "s")!.duplicateOf, null);
+});

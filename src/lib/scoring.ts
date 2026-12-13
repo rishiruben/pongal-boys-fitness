@@ -62,7 +62,8 @@ export function stepPoints(steps: number): number {
 /**
  * Score a user's sessions and mark cross-source duplicates (e.g. one Apple Watch run
  * that reaches us via both Strava and Apple Health). Within an overlapping pair, the
- * higher-priority source wins; ties go to the higher-scoring copy.
+ * higher-priority source wins; ties go to the higher-scoring copy. Hand-added sessions
+ * carry no real clock time, so they are never matched by overlap.
  */
 export function scoreActivities<T extends ActivityInput>(activities: T[]): ScoredActivity<T>[] {
   const scored: ScoredActivity<T>[] = activities.map((activity) => ({ activity, ...activityPoints(activity), duplicateOf: null }));
@@ -77,14 +78,14 @@ export function scoreActivities<T extends ActivityInput>(activities: T[]): Score
     list.sort((a, b) => a.activity.startTime.getTime() - b.activity.startTime.getTime());
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
-      if (a.duplicateOf) continue;
+      if (a.duplicateOf || a.activity.source === "manual") continue;
       const aStart = a.activity.startTime.getTime();
       const aEnd = aStart + a.activity.durationSec * 1000;
       for (let j = i + 1; j < list.length; j++) {
         const b = list[j];
         const bStart = b.activity.startTime.getTime();
         if (bStart >= aEnd) break;
-        if (b.duplicateOf || b.activity.source === a.activity.source) continue;
+        if (b.duplicateOf || b.activity.source === a.activity.source || b.activity.source === "manual") continue;
         const bEnd = bStart + b.activity.durationSec * 1000;
         const overlap = Math.min(aEnd, bEnd) - Math.max(aStart, bStart);
         const shorter = Math.max(1, Math.min(aEnd - aStart, bEnd - bStart));

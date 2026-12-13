@@ -115,7 +115,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
                       <strong>{f.userName}</strong> · {f.kindEmoji} {f.title && f.title !== f.kindLabel ? f.title : f.kindLabel}
                     </p>
                     <p className="sub">
-                      {[dist, duration(f.durationSec), f.localDate === b.today ? timeAgo(f.startTime) : formatDay(f.localDate), SOURCE_LABEL[f.source]].filter(Boolean).join(" · ")}
+                      {[dist, duration(f.durationSec), f.localDate === b.today ? (f.source === "manual" ? "today" : timeAgo(f.startTime)) : formatDay(f.localDate), SOURCE_LABEL[f.source]].filter(Boolean).join(" · ")}
                     </p>
                     {f.cheers.length ? <p className="cheers">👏 {f.cheers.map((c) => c.name).join(", ")}</p> : null}
                   </div>

@@ -77,13 +77,16 @@ export default async function SettingsPage() {
             <li>
               Set <em>Authorization Callback Domain</em> to <code>{host}</code>.
             </li>
+            <li>
+              On the same page, tap <em>Upgrade</em> to raise the athlete limit from 1 to 10. It&apos;s instant, with no review.
+            </li>
             <li>Copy the Client ID and Client Secret into the boxes below.</li>
           </ol>
           {host.includes("localhost") || !base.startsWith("https://") ? (
             <p className="banner warn">This server has no public https address yet, so Strava can&apos;t send workouts here. Phone sync still works on your home network.</p>
           ) : null}
           <StravaAppForm configured={stravaOn} />
-          <p className="fine">New Strava apps start with room for 1 athlete. If friends see “athlete limit”, raise the limit from the same Strava page (they usually approve small groups within days).</p>
+          <p className="fine">Creating a Strava API app needs a Strava subscription. Up to 10 people can connect; beyond that Strava reviews the app (7–10 business days). Everyone else still gets workouts through phone sync, because Strava and most watches also save workouts to Apple Health and Health Connect.</p>
         </details>
       </section>
 
