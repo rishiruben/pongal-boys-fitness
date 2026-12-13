@@ -1,6 +1,7 @@
 import { ACTIVITY_KINDS, STEPS_DAILY_CAP, STEPS_PER_POINT } from "@/lib/activities";
 import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
-import { getSettings } from "@/lib/settings";
+import { currentUser } from "@/lib/session";
+import { currentMembership } from "@/lib/competitions";
 import { formatDay } from "@/lib/time";
 import { steps } from "@/lib/format";
 import Icon, { KindIcon } from "@/components/Icon";
@@ -11,7 +12,8 @@ function rate(k: (typeof ACTIVITY_KINDS)[number]) {
 }
 
 export default async function RulesPage() {
-  const s = await getSettings();
+  const me = await currentUser();
+  const cur = me ? await currentMembership(me) : null;
   const common = ACTIVITY_KINDS.filter((k) => k.common);
   const rest = ACTIVITY_KINDS.filter((k) => !k.common).sort((a, b) => a.label.localeCompare(b.label));
   return (
@@ -48,7 +50,8 @@ export default async function RulesPage() {
           <li>
             <Icon name="trophy" />
             <span>
-              <strong>This week:</strong> resets every Monday. Overall runs {formatDay(s.startDate)} to {formatDay(s.endDate)}.
+              <strong>This week:</strong> resets every Monday.{" "}
+              {cur ? `${cur.competition.name} runs ${formatDay(cur.competition.startDate)} to ${formatDay(cur.competition.endDate)}.` : "Each competition counts the days between its start and end."}
             </span>
           </li>
         </ul>

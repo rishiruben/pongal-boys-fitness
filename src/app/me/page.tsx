@@ -15,6 +15,8 @@ import CountUp from "@/components/CountUp";
 import Avatar from "@/components/Avatar";
 import Icon, { KindIcon } from "@/components/Icon";
 import { getMode, MODES } from "@/lib/appearance";
+import { getSettings } from "@/lib/settings";
+import { currentMembership } from "@/lib/competitions";
 import { deleteActivity, setMode, signOut } from "../actions";
 
 const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -22,18 +24,23 @@ const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 export default async function MePage() {
   const me = await currentUser();
   if (!me) redirect("/");
-  const [b, acts] = await Promise.all([loadBoard({ viewerTz: me.timezone, feedLimit: 0 }), personActivities(me.id, 40)]);
-  const mine = b.people.find((p) => p.id === me.id)!;
+  const cur = await currentMembership(me);
+  const [b, acts, settings] = await Promise.all([
+    cur ? loadBoard({ competition: cur.competition, viewerTz: me.timezone, feedLimit: 0 }) : Promise.resolve(null),
+    personActivities(me.id, 40),
+    getSettings(),
+  ]);
+  const mine = b?.people.find((p) => p.id === me.id) ?? null;
   const today = localDate(new Date(), me.timezone);
-  const days = b.days.get(me.id);
-  const max = Math.max(1, ...mine.weekDays);
+  const days = b?.days.get(me.id);
+  const max = Math.max(1, ...(mine?.weekDays ?? [0]));
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const signInUrl = `${publicBaseUrl(origin)}/u/${me.loginToken}`;
-  const meals = b.settings.foodEnabled
+  const meals = settings.foodEnabled
     ? await prisma.meal.findMany({ where: { userId: me.id, localDate: { gte: addDays(today, -1) } }, orderBy: { createdAt: "desc" } })
     : [];
-  const isAdmin = b.settings.adminUserId === me.id;
+  const isAdmin = settings.adminUserId === me.id;
   const mode = await getMode();
   const kinds = pickerKinds().map(({ key, label, mode }) => ({ key, label, mode }));
 
@@ -43,12 +50,17 @@ export default async function MePage() {
         <Avatar name={me.name} me large />
         <div>
           <h1>{me.name}</h1>
-          <p className="sub">
-            <CountUp value={mine.total} /> points, {ordinal(mine.rankTotal)} of {b.people.length} overall
-          </p>
+          {b && mine ? (
+            <p className="sub">
+              <CountUp value={mine.total} /> points in {b.competition.name}, {ordinal(mine.rankTotal)} of {b.people.length}
+            </p>
+          ) : (
+            <p className="sub">Not in a competition yet</p>
+          )}
         </div>
       </header>
 
+      {b && mine ? (
       <section className="card">
         <div className="card-head">
           <h2>This week</h2>
@@ -75,6 +87,17 @@ export default async function MePage() {
           <Icon name="flame" size={16} />
           {mine.streak > 0 ? `${mine.streak}-day streak. A day with ${ACTIVE_DAY_POINTS} or more points keeps it going.` : `A day with ${ACTIVE_DAY_POINTS} or more points starts a streak.`}</p>
       </section>
+      ) : (
+        <section className="card row-card">
+          <div>
+            <h2>Join a competition</h2>
+            <p className="sub">Your workouts and steps count once you&apos;re in one.</p>
+          </div>
+          <Link href="/compete" className="btn primary small">
+            Compete
+          </Link>
+        </section>
+      )}
 
       <section className="card">
         <div className="card-head">
@@ -97,8 +120,8 @@ export default async function MePage() {
                   ? `Capped at ${kind.cap} points, from ${pts(s.rawPoints)}.`
                   : s.points === 0
                     ? "Under 2 minutes, so no points."
-                    : a.localDate < b.settings.startDate
-                      ? "Before the challenge started, so it doesn't count."
+                    : b && a.localDate < b.competition.startDate
+                      ? `Before ${b.competition.name} started, so it doesn't count there.`
                       : null;
               return (
                 <li key={a.id} className={s.duplicateOf ? "dup" : undefined}>
@@ -128,7 +151,7 @@ export default async function MePage() {
         )}
       </section>
 
-      {b.settings.foodEnabled ? (
+      {settings.foodEnabled ? (
         <section className="card">
           <h2>Food journal</h2>
           <MealForm />
@@ -207,9 +230,14 @@ export default async function MePage() {
 
       <div className="footer-actions">
         {isAdmin ? (
-          <Link href="/settings" className="btn">
-            Challenge settings
-          </Link>
+          <>
+            <Link href="/teams" className="btn">
+              Teams
+            </Link>
+            <Link href="/settings" className="btn">
+              Challenge settings
+            </Link>
+          </>
         ) : null}
         <form action={signOut}>
           <button className="btn ghost">Sign out</button>

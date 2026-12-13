@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import prisma from "@/lib/db";
@@ -22,6 +23,7 @@ export default async function SettingsPage() {
   const invite = `${base}/join/${s.joinCode}`;
   const host = new URL(base).host.replace(/:\d+$/, "");
   const stravaOn = await stravaConfigured();
+  const teamCount = await prisma.team.count();
   return (
     <>
       <header className="page-head">
@@ -33,6 +35,15 @@ export default async function SettingsPage() {
           <code>{invite.replace(/^https?:\/\//, "")}</code>
           <CopyButton text={invite} />
         </div>
+      </section>
+      <section className="card row-card">
+        <div>
+          <h2>Teams</h2>
+          <p className="sub">{teamCount ? `${teamCount} ${teamCount === 1 ? "team" : "teams"}. Rename, recolour and move people.` : "Split everyone into teams for a team race."}</p>
+        </div>
+        <Link href="/teams" className="btn small">
+          {teamCount ? "Manage" : "Set up"}
+        </Link>
       </section>
       <section className="card">
         <h2>Colour</h2>
@@ -52,8 +63,6 @@ export default async function SettingsPage() {
         <ChallengeForm
           name={s.name}
           tagline={s.tagline}
-          startDate={s.startDate}
-          endDate={s.endDate}
           timezone={s.timezone}
           foodEnabled={s.foodEnabled}
           iosShortcutUrl={s.iosShortcutUrl}

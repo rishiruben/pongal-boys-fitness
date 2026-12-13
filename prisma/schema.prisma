@@ -28,6 +28,9 @@ model User {
   stravaExpiresAt    Int?
   stravaLastPollAt   DateTime?
 
+  memberships         Membership[]
+  competitionsCreated Competition[] @relation("CompetitionCreator")
+
   activities Activity[]
   steps      StepEntry[]
   meals      Meal[]
@@ -120,6 +123,57 @@ model Cheer {
   createdAt  DateTime @default(now())
 
   @@unique([activityId, fromUserId])
+}
+
+/// A competition: a date range people join with a 4-digit code. Points are not stored per
+/// competition; each one counts the same workouts and steps that fall inside its dates.
+model Competition {
+  id          String       @id @default(uuid())
+  name        String
+  /// First and last day that count (YYYY-MM-DD, inclusive).
+  startDate   String
+  endDate     String
+  /// 4-digit join code, unique among competitions that haven't finished.
+  code        String
+  /// Whether people play in teams.
+  teamsOn     Boolean      @default(true)
+  createdById String?
+  createdBy   User?        @relation("CompetitionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+  members     Membership[]
+  teams       Team[]
+
+  @@index([code])
+}
+
+/// Someone taking part in a competition, and their team in it (null = not on a team yet).
+/// Points follow the person, so moving someone moves their points with them.
+model Membership {
+  id            String      @id @default(uuid())
+  competitionId String
+  competition   Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId        String?
+  team          Team?       @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  joinedAt      DateTime    @default(now())
+
+  @@unique([competitionId, userId])
+  @@index([userId])
+}
+
+/// A team in one competition. Its organiser creates, renames and recolours teams and moves people.
+model Team {
+  id            String       @id @default(uuid())
+  competitionId String
+  competition   Competition  @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  name          String
+  /// Colour key from src/lib/teams.ts
+  color         String
+  createdAt     DateTime     @default(now())
+  members       Membership[]
+
+  @@unique([competitionId, name])
 }
 
 /// Challenge settings (name, dates, food toggle). Key/value so new settings need no migration.

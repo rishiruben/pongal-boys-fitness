@@ -6,12 +6,14 @@ import prisma from "./db";
 import { getKind } from "./activities";
 import { dailySteps, dailyTotals, scoreActivities, streak, sumPoints, type DayTotal } from "./scoring";
 import { getSettings, type ChallengeSettings } from "./settings";
+import { teamStandings, type TeamStanding } from "./teams";
 import { addDays, daysBetween, localDate, weekStart } from "./time";
 
 export interface PersonRow {
   id: string;
   name: string;
   emoji: string;
+  teamId: string | null;
   week: number;
   total: number;
   today: number;
@@ -43,8 +45,21 @@ export interface FeedItem {
   cheers: { fromUserId: string; name: string; emoji: string }[];
 }
 
+/** The competition a board is for. */
+export interface CompetitionRef {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  code: string;
+  teamsOn: boolean;
+  createdById: string | null;
+}
+
 export interface Board {
+  /** App-wide settings (timezone, invite link, organiser). */
   settings: ChallengeSettings;
+  competition: CompetitionRef;
   today: string;
   weekStart: string;
   weekEnd: string;
@@ -53,6 +68,8 @@ export interface Board {
   totalDays: number;
   phase: "upcoming" | "live" | "finished";
   people: PersonRow[];
+  /** Team standings, best first (empty when the organiser hasn't made teams). */
+  teams: TeamStanding<PersonRow>[];
   feed: FeedItem[];
   days: Map<string, Map<string, DayTotal>>;
 }
@@ -68,20 +85,27 @@ function rankBy(rows: PersonRow[], key: "week" | "total", assign: "rankWeek" | "
   });
 }
 
-export async function loadBoard(opts: { feedLimit?: number; viewerTz?: string } = {}): Promise<Board> {
+/** Leaderboard, stats and feed for one competition: its members, scored within its dates. */
+export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?: number; viewerTz?: string }): Promise<Board> {
   const settings = await getSettings();
+  const comp = opts.competition;
   const today = localDate(new Date(), opts.viewerTz || settings.timezone);
-  const from = addDays(settings.startDate < today ? settings.startDate : today, -7);
+  const from = addDays(comp.startDate < today ? comp.startDate : today, -7);
 
-  const [users, activities, stepRows, lastSyncs] = await Promise.all([
-    prisma.user.findMany({ orderBy: { createdAt: "asc" } }),
+  const memberships = await prisma.membership.findMany({ where: { competitionId: comp.id }, include: { user: true }, orderBy: { joinedAt: "asc" } });
+  const users = memberships.map((m) => m.user);
+  const teamOf = new Map(memberships.map((m) => [m.userId, m.teamId]));
+  const ids = users.map((u) => u.id);
+
+  const [activities, stepRows, lastSyncs, teamRows] = await Promise.all([
     prisma.activity.findMany({
-      where: { localDate: { gte: from } },
+      where: { localDate: { gte: from }, userId: { in: ids } },
       include: { cheers: { include: { fromUser: { select: { id: true, name: true, emoji: true } } } } },
       orderBy: { startTime: "desc" },
     }),
-    prisma.stepEntry.findMany({ where: { localDate: { gte: from } } }),
-    prisma.syncEvent.groupBy({ by: ["userId", "source"], where: { ok: true }, _max: { createdAt: true } }),
+    prisma.stepEntry.findMany({ where: { localDate: { gte: from }, userId: { in: ids } } }),
+    prisma.syncEvent.groupBy({ by: ["userId", "source"], where: { ok: true, userId: { in: ids } }, _max: { createdAt: true } }),
+    prisma.team.findMany({ where: { competitionId: comp.id }, orderBy: { createdAt: "asc" } }),
   ]);
 
   const scored = scoreActivities(activities);
@@ -90,8 +114,8 @@ export async function loadBoard(opts: { feedLimit?: number; viewerTz?: string } 
 
   const wkStart = weekStart(today);
   const wkEnd = addDays(wkStart, 6);
-  const challengeFrom = settings.startDate;
-  const challengeTo = settings.endDate;
+  const challengeFrom = comp.startDate;
+  const challengeTo = comp.endDate;
 
   const people: PersonRow[] = users.map((u) => {
     const d = days.get(u.id);
@@ -105,6 +129,7 @@ export async function loadBoard(opts: { feedLimit?: number; viewerTz?: string } 
       id: u.id,
       name: u.name,
       emoji: u.emoji,
+      teamId: teamOf.get(u.id) ?? null,
       week: sumPoints(d, wkFrom, wkEnd < challengeTo ? wkEnd : challengeTo),
       total: sumPoints(d, challengeFrom, challengeTo),
       today: d?.get(today)?.total ?? 0,
@@ -154,7 +179,9 @@ export async function loadBoard(opts: { feedLimit?: number; viewerTz?: string } 
   const phase = today < challengeFrom ? "upcoming" : today > challengeTo ? "finished" : "live";
   const dayNumber = phase === "upcoming" ? 0 : Math.min(totalDays, daysBetween(challengeFrom, today) + 1);
 
-  return { settings, today, weekStart: wkStart, weekEnd: wkEnd, dayNumber, totalDays, phase, people, feed, days };
+  const teams = teamStandings(teamRows, people);
+
+  return { settings, competition: comp, today, weekStart: wkStart, weekEnd: wkEnd, dayNumber, totalDays, phase, people, teams, feed, days };
 }
 
 /** One person's sessions (including duplicates, so they can see why something scored 0). */

@@ -23,40 +23,45 @@ export function BoardSkeleton() {
   return (
     <div className="skeleton" role="status" aria-label="Loading the leaderboard">
       <Header />
-      <section className="card today">
-        <div className="today-main">
-          <Dot size={124} hero />
-          <span className="sk-row-text" style={{ flex: 1 }}>
-            <Bar w="40%" h={12} hero />
-            <Bar w="90%" h={18} hero />
-            <Bar w="70%" h={12} hero />
-          </span>
-        </div>
-        <ul className="stat-tiles">
-          {[0, 1, 2].map((i) => (
-            <li key={i}>
-              <Bar w={18} h={18} hero />
-              <Bar w="60%" h={20} hero style={{ marginTop: 10 }} />
-              <Bar w="50%" h={10} hero style={{ marginTop: 6 }} />
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="card">
+      <section className="card race-card">
         <div className="card-head">
-          <Bar w={120} h={18} />
-          <Bar w={140} h={32} round={16} />
+          <Bar w={104} h={18} hero />
+          <Bar w={76} h={12} hero />
         </div>
-        {[0, 1, 2, 3].map((r) => (
-          <div className="sk-row" key={r} style={{ marginTop: 16 }}>
-            <Dot size={36} />
-            <span className="sk-row-text">
-              <Bar w={`${70 - r * 10}%`} h={14} />
-              <Bar w="100%" h={3} round={2} />
-            </span>
+        {[0, 1, 2].map((i) => (
+          <div className="lane" key={i}>
+            <div className="lane-head">
+              <Bar w={`${46 - i * 6}%`} h={14} hero />
+              <Bar w={58} h={22} hero />
+            </div>
+            <div className="track sk-track">
+              <span className="sk-runner" style={{ left: `${88 - i * 9}%` }} />
+            </div>
           </div>
         ))}
       </section>
+      <div className="section-head">
+        <Bar w={112} h={20} />
+      </div>
+      <div className="team-cols fit" style={{ "--n": 2 } as React.CSSProperties}>
+        {[0, 1].map((c) => (
+          <section className="team-col sk-col" key={c}>
+            <div className="team-col-head">
+              <Bar w="70%" h={12} />
+              <Bar w="55%" h={24} style={{ marginTop: 6 }} />
+            </div>
+            {[0, 1, 2].map((r) => (
+              <div className="sk-row" key={r}>
+                <Dot size={28} />
+                <span className="sk-row-text">
+                  <Bar w={`${78 - r * 12}%`} h={12} />
+                  <Bar w="100%" h={4} round={2} />
+                </span>
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

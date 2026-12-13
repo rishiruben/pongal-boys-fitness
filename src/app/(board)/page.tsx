@@ -13,7 +13,9 @@ import Avatar from "@/components/Avatar";
 import Icon, { KindIcon } from "@/components/Icon";
 import Ring from "@/components/Ring";
 import Art from "@/components/Art";
+import { TeamColumns, TeamRace } from "@/components/TeamBoard";
 import CountUp from "@/components/CountUp";
+import { canManage, currentMembership } from "@/lib/competitions";
 import { listNames, ordinal, pts, steps, workoutLine } from "@/lib/format";
 import { STEPS_DAILY_CAP, STEPS_PER_POINT } from "@/lib/activities";
 import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
@@ -24,14 +26,27 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const me = await currentUser();
   if (!me) return <SignedOut invalid={sp.signin === "invalid"} />;
 
-  const b = await loadBoard({ viewerTz: me.timezone, feedLimit: 15 });
+  const cur = await currentMembership(me);
+  if (!cur) return <NoCompetition name={me.name} />;
+  const b = await loadBoard({ competition: cur.competition, viewerTz: me.timezone, feedLimit: 15 });
   const mine = b.people.find((p) => p.id === me.id)!;
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
-  const inviteUrl = `${publicBaseUrl(origin)}/join/${b.settings.joinCode}`;
+  const comp = b.competition;
+  const inviteUrl = `${publicBaseUrl(origin)}/join/${b.settings.joinCode}?c=${comp.code}`;
   const notSynced = mine.sources.filter((s) => s !== "manual").length === 0;
   const stepPts = Math.min(mine.todaySteps / STEPS_PER_POINT, STEPS_DAILY_CAP);
-  const daysLeft = daysBetween(b.today, b.settings.endDate);
+  const daysLeft = daysBetween(b.today, comp.endDate);
+  const hasTeams = comp.teamsOn && b.teams.length > 0;
+  const isAdmin = await canManage(comp, me.id);
+  const raceStatus =
+    b.phase === "upcoming"
+      ? `Starts ${formatDay(comp.startDate)}`
+      : b.phase === "finished"
+        ? "Final standings"
+        : daysLeft === 0
+          ? "Last day"
+          : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} to go`;
 
   const byWeek = [...b.people].sort((x, y) => y.week - x.week);
   const myIndex = byWeek.findIndex((p) => p.id === me.id);
@@ -46,16 +61,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     <div className="reveal">
       <AutoRefresh seconds={60} />
       <header className="top">
-        <h1>{b.settings.name}</h1>
+        <Link href="/compete" className="switcher" aria-label={`${comp.name}. See all competitions`}>
+          <h1>{comp.name}</h1>
+          <Icon name="chevron-down" size={22} />
+        </Link>
         <p className="sub">
           {b.phase === "live"
             ? `Day ${b.dayNumber} of ${b.totalDays}${daysLeft === 0 ? ", the last day" : ""}`
             : b.phase === "upcoming"
-              ? `Starts ${formatDay(b.settings.startDate)}`
-              : `Finished ${formatDay(b.settings.endDate)}`}
+              ? `Starts ${formatDay(comp.startDate)}`
+              : `Finished ${formatDay(comp.endDate)}`}
         </p>
         {b.phase === "live" ? (
-          <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={b.totalDays} aria-valuenow={b.dayNumber} aria-label="Challenge progress">
+          <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={b.totalDays} aria-valuenow={b.dayNumber} aria-label="Competition progress">
             <span style={{ width: `${(b.dayNumber / b.totalDays) * 100}%` }} />
           </div>
         ) : null}
@@ -69,6 +87,33 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           </span>
           <span className="btn primary small">Set up</span>
         </Link>
+      ) : null}
+
+      {hasTeams && !mine.teamId ? (
+        <Link href="/team" className="card nudge">
+          <span>
+            <strong>Pick your team</strong>
+            <span className="sub">Your points count for the team you join.</span>
+          </span>
+          <span className="btn primary small">Pick</span>
+        </Link>
+      ) : null}
+
+      {comp.teamsOn && !hasTeams && isAdmin ? (
+        <Link href="/teams" className="card nudge">
+          <span>
+            <strong>Split into teams</strong>
+            <span className="sub">Name teams, pick colours, and the Board becomes a team race.</span>
+          </span>
+          <span className="btn primary small">Set up</span>
+        </Link>
+      ) : null}
+
+      {hasTeams ? (
+        <>
+          <TeamRace teams={b.teams} status={raceStatus} />
+          <TeamColumns teams={b.teams} meId={me.id} />
+        </>
       ) : null}
 
       <section className="card today">
@@ -119,20 +164,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </ul>
       </section>
 
-      <Leaderboard
-        meId={me.id}
-        rows={b.people.map((p) => ({
-          id: p.id,
-          name: p.name,
-          week: p.week,
-          total: p.total,
-          today: p.today,
-          streak: p.streak,
-          rankWeek: p.rankWeek,
-          rankTotal: p.rankTotal,
-          synced: Boolean(p.lastSyncAt) || p.sources.length > 0,
-        }))}
-      />
+      {hasTeams ? null : (
+        <Leaderboard
+          meId={me.id}
+          rows={b.people.map((p) => ({
+            id: p.id,
+            name: p.name,
+            week: p.week,
+            total: p.total,
+            today: p.today,
+            streak: p.streak,
+            rankWeek: p.rankWeek,
+            rankTotal: p.rankTotal,
+            synced: Boolean(p.lastSyncAt) || p.sources.length > 0,
+          }))}
+        />
+      )}
 
       <section className="card">
         <h2>Latest workouts</h2>
@@ -182,9 +229,32 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <section className="card row-card">
         <div>
           <h2>Invite friends</h2>
-          <p className="sub">Anyone with the link can join.</p>
+          <p className="sub">The link adds them to {comp.name}. Already in the app? Code {comp.code}.</p>
         </div>
-        <ShareButton url={inviteUrl} text={`Join ${b.settings.name}`} label="Share link" />
+        <ShareButton url={inviteUrl} text={`Join ${comp.name} on Pongal Fit. The code is ${comp.code}.`} label="Share link" />
+      </section>
+    </div>
+  );
+}
+
+/** Signed in but in no competition yet (new to the app, or every competition was left). */
+function NoCompetition({ name }: { name: string }) {
+  return (
+    <div className="reveal">
+      <header className="top">
+        <h1>Hi {name}</h1>
+        <p className="sub">You&apos;re not in a competition yet.</p>
+      </header>
+      <Art name="hero" />
+      <section className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <h2>Join or start one</h2>
+        <p className="sub">Got a 4-digit code from a friend? Join their competition. Or start your own for a month or any dates.</p>
+        <Link href="/compete" className="btn primary big">
+          Join with a code
+        </Link>
+        <Link href="/compete/new" className="btn big">
+          Start a competition
+        </Link>
       </section>
     </div>
   );

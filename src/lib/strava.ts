@@ -160,10 +160,17 @@ export async function pollUser(userId: string, afterUnix: number): Promise<numbe
   return n;
 }
 
-/** Initial import after connecting: everything since the challenge started. */
+/** Initial import after connecting: everything since the earliest of their unfinished competitions started. */
 export async function backfill(userId: string) {
   const s = await getSettings();
-  const after = Math.floor(new Date(`${s.startDate}T00:00:00Z`).getTime() / 1000) - 14 * 3600;
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const earliest = await prisma.competition.findFirst({
+    where: { endDate: { gte: yesterday }, members: { some: { userId } } },
+    orderBy: { startDate: "asc" },
+    select: { startDate: true },
+  });
+  const from = earliest?.startDate ?? s.startDate;
+  const after = Math.floor(new Date(`${from}T00:00:00Z`).getTime() / 1000) - 14 * 3600;
   const n = await pollUser(userId, after);
   await logSync(userId, "strava", true, n ? `Connected Strava and imported ${n} workout${n === 1 ? "" : "s"}` : "Connected Strava — new workouts will appear automatically");
   return n;
