@@ -72,8 +72,20 @@ internet ─► Tailscale Funnel (:443) ─► 127.0.0.1:8050  host bridge ─�
 - `deploy/sandbox/sandbox.sh` starts `bridge.py host` and the app inside `bwrap`. The sandbox sees an empty home directory with only Node and this repo (read-only), plus writable `data/` and `.next/cache`. It cannot see `~/.hermes`, credentials, or other processes.
 - Outbound traffic is allowed only to `www.strava.com:443`, and only when it resolves to a public address.
 - Verify the box at any time: `APP_NAME=check LISTEN=127.0.0.1:18050 deploy/sandbox/sandbox.sh check`. Every line except the app's own files and Strava must say BLOCKED.
+- Host-specific probe targets (LAN services, tailnet, the public hostname) live in the git-ignored `deploy/sandbox/probe-targets.local.json`, so this public repo doesn't map the home network.
 - Units live in `deploy/systemd/` (copy to `~/.config/systemd/user/`). `pongal-funnel-off.timer` turns Funnel off on 2027-01-15 and keeps the app reachable inside the tailnet only.
 - Security headers are set in `next.config.ts`; Strava OAuth callbacks must carry the signed-in person's id as `state`.
+
+## Contributing
+
+`main` is what runs on the server, and only the owner merges into it.
+
+1. Fork the repo on GitHub, then work on a branch in your fork.
+2. Before you push, run `npm ci`, `npx tsc --noEmit`, `npm test` and `npx next build`. All four must pass.
+3. Open a pull request against `main` and say what you changed and how you checked it.
+4. Never commit `.env` files, databases (`data/`, `*.db`), sync or sign-in links, or anyone's real health data.
+
+Each pull request gets a security review before it's approved, because the app runs on a home server. A merge doesn't deploy by itself; the server pulls `main`, runs the tests and build, and restarts.
 
 ## License
 
