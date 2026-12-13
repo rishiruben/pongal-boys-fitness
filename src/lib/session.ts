@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import prisma from "./db";
 
 export const SESSION_COOKIE = "pbf_session";
@@ -17,12 +17,19 @@ export async function requireUser() {
   return user;
 }
 
+/** Secure cookies only when this request really arrived over https (Funnel), so LAN/Tailscale http still works. */
+async function overHttps(): Promise<boolean> {
+  const h = await headers();
+  return (h.get("x-forwarded-proto") ?? "").split(",")[0].trim() === "https";
+}
+
 export async function startSession(loginToken: string) {
   const jar = await cookies();
+  const secure = await overHttps();
   jar.set(SESSION_COOKIE, loginToken, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && (process.env.PUBLIC_BASE_URL ?? "").startsWith("https://"),
+    secure,
     path: "/",
     maxAge: ONE_YEAR,
   });
