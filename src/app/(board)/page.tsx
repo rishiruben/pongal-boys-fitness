@@ -4,7 +4,7 @@ import { currentUser } from "@/lib/session";
 import { loadBoard } from "@/lib/board";
 import { getSettings } from "@/lib/settings";
 import { publicBaseUrl } from "@/lib/strava";
-import { toggleCheer } from "./actions";
+import { toggleCheer } from "../actions";
 import Leaderboard from "@/components/Leaderboard";
 import AutoRefresh from "@/components/AutoRefresh";
 import PasteLink from "@/components/PasteLink";
@@ -13,6 +13,7 @@ import Avatar from "@/components/Avatar";
 import Icon, { KindIcon } from "@/components/Icon";
 import Ring from "@/components/Ring";
 import Art from "@/components/Art";
+import CountUp from "@/components/CountUp";
 import { listNames, ordinal, pts, steps, workoutLine } from "@/lib/format";
 import { STEPS_DAILY_CAP, STEPS_PER_POINT } from "@/lib/activities";
 import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
@@ -42,7 +43,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   else if (mine.week > 0) race = `You have ${pts(mine.week)} points this week.`;
 
   return (
-    <>
+    <div className="reveal">
       <AutoRefresh seconds={60} />
       <header className="top">
         <h1>{b.settings.name}</h1>
@@ -72,8 +73,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
 
       <section className="card today">
         <div className="today-main">
-          <Ring value={mine.today} max={ACTIVE_DAY_POINTS} label={`${pts(mine.today)} of ${ACTIVE_DAY_POINTS} points today`}>
-            <span className="ring-num">{pts(mine.today)}</span>
+          <Ring value={mine.today} max={ACTIVE_DAY_POINTS} size={124} stroke={8} label={`${pts(mine.today)} of ${ACTIVE_DAY_POINTS} points today`}>
+            <span className="ring-num">
+              <CountUp value={mine.today} />
+            </span>
             <span className="ring-unit">{mine.today === 1 ? "point" : "points"}</span>
           </Ring>
           <div className="today-side">
@@ -89,7 +92,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <span className="stat-icon">
               <Icon name="shoe" size={18} />
             </span>
-            <span className="stat-val">{steps(mine.todaySteps)}</span>
+            <span className="stat-val">
+              <CountUp value={mine.todaySteps} kind="int" />
+            </span>
             <span className="stat-label">steps</span>
             <span className="mini-bar" aria-hidden>
               <span style={{ width: `${(stepPts / STEPS_DAILY_CAP) * 100}%` }} />
@@ -106,7 +111,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <span className="stat-icon">
               <Icon name="flame" size={18} />
             </span>
-            <span className="stat-val">{mine.streak}</span>
+            <span className="stat-val">
+              <CountUp value={mine.streak} kind="int" duration={900} />
+            </span>
             <span className="stat-label">{mine.streak === 1 ? "day streak" : "days streak"}</span>
           </li>
         </ul>
@@ -179,7 +186,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </div>
         <ShareButton url={inviteUrl} text={`Join ${b.settings.name}`} label="Share link" />
       </section>
-    </>
+    </div>
   );
 }
 

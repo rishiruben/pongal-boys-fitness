@@ -11,6 +11,7 @@ import { addDays, formatDay, localDate } from "@/lib/time";
 import { publicBaseUrl } from "@/lib/strava";
 import { AddWorkoutForm, MealForm, ProfileForm, StepsForm } from "@/components/forms";
 import CopyButton from "@/components/CopyButton";
+import CountUp from "@/components/CountUp";
 import Avatar from "@/components/Avatar";
 import Icon, { KindIcon } from "@/components/Icon";
 import { getMode, MODES } from "@/lib/appearance";
@@ -37,13 +38,13 @@ export default async function MePage() {
   const kinds = pickerKinds().map(({ key, label, mode }) => ({ key, label, mode }));
 
   return (
-    <>
+    <div className="reveal">
       <header className="page-head with-avatar">
         <Avatar name={me.name} me large />
         <div>
           <h1>{me.name}</h1>
           <p className="sub">
-            {pts(mine.total)} points, {ordinal(mine.rankTotal)} of {b.people.length} overall
+            <CountUp value={mine.total} /> points, {ordinal(mine.rankTotal)} of {b.people.length} overall
           </p>
         </div>
       </header>
@@ -62,7 +63,7 @@ export default async function MePage() {
               <div key={i} className={`wk${date === today ? " today" : ""}${future ? " future" : ""}`}>
                 <span className="wk-val">{v > 0 ? pts(v) : ""}</span>
                 <span className="wk-bar">
-                  <span style={{ height: `${future ? 0 : Math.max(v > 0 ? 6 : 2, (v / max) * 100)}%` }} />
+                  <span style={{ height: `${future ? 0 : Math.max(v > 0 ? 6 : 2, (v / max) * 100)}%`, "--i": i } as React.CSSProperties} />
                 </span>
                 <span className="wk-day">{DAY_LETTERS[i]}</span>
                 <span className="wk-steps">{d?.steps ? `${Math.round(d.steps / 100) / 10}k` : ""}</span>
@@ -214,6 +215,6 @@ export default async function MePage() {
           <button className="btn ghost">Sign out</button>
         </form>
       </div>
-    </>
+    </div>
   );
 }
