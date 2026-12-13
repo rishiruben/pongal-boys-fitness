@@ -5,6 +5,10 @@
  *  - "hcwebhook": HC Webhook (Android, Health Connect) and Health Webhook (iOS, same schema
  *     plus "platform":"ios"). https://github.com/mcnaveen/health-connect-webhook/blob/main/docs/webhook.md
  *  - "hae": Health Auto Export REST automation (iOS). { data: { metrics: [...], workouts: [...] } }
+ *  - "marrow": Marrow (iOS, free automations). Same { data: { metrics, workouts } } envelope as HAE, but
+ *     metric dates are plain days and workouts are flat: { activity, start, end, duration_min, kcal,
+ *     distance_mi, avg_hr, source }. Also its "Rows" shape: { source: "marrow", kind, rows: [...] }.
+ *     https://marrowhealthapp.com/automations
  *  - "simple": our own minimal JSON for an iOS Shortcut / anything else:
  *       { "steps": 8421 }                       today's total (server picks today's date)
  *       { "steps": 8421, "date": "2026-12-12" }
@@ -40,7 +44,7 @@ export interface NormSteps {
 }
 
 export interface ParseResult {
-  format: "hcwebhook" | "hae" | "simple" | "unknown";
+  format: "hcwebhook" | "hae" | "marrow" | "simple" | "unknown";
   source: IngestSource;
   /** Timezone the phone reported, if any (used to keep the athlete's timezone current). */
   timezone: string | null;
@@ -95,9 +99,18 @@ function qtyToKcal(v: unknown): number | null {
   return String(v.units ?? "kcal").toLowerCase() === "kj" ? q / 4.184 : q;
 }
 
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Marrow's nested JSON reuses HAE's envelope; tell them apart by Marrow's flat workout fields and plain-day dates. */
+function looksLikeMarrow(data: Json): boolean {
+  if (arr(data.workouts).some((w) => isObj(w) && ("activity" in w || "duration_min" in w || "distance_mi" in w || "distance_km" in w))) return true;
+  return arr(data.metrics).some((m) => isObj(m) && arr(m.data).some((d) => isObj(d) && typeof d.date === "string" && DAY_RE.test(d.date)));
+}
+
 export function detectFormat(body: unknown): ParseResult["format"] {
   if (!isObj(body)) return "unknown";
-  if (isObj(body.data) && (Array.isArray(body.data.metrics) || Array.isArray(body.data.workouts))) return "hae";
+  if (String(body.source ?? "").toLowerCase() === "marrow" && Array.isArray(body.rows)) return "marrow";
+  if (isObj(body.data) && (Array.isArray(body.data.metrics) || Array.isArray(body.data.workouts))) return looksLikeMarrow(body.data) ? "marrow" : "hae";
   const primitiveSteps = Array.isArray(body.steps) && body.steps.every((x) => typeof x === "number" || typeof x === "string");
   if (primitiveSteps) return "simple";
   if (Array.isArray(body.steps) || Array.isArray(body.exercise) || Array.isArray(body.exercise_sessions) || "app_version" in body) return "hcwebhook";
@@ -114,8 +127,9 @@ export function parsePayload(body: unknown, userTimeZone: string, now = new Date
   }
   if (format === "hcwebhook") parseHcWebhook(body, userTimeZone, result);
   else if (format === "hae") parseHae(body, userTimeZone, result);
+  else if (format === "marrow") parseMarrow(body, userTimeZone, now, result);
   else if (format === "simple") parseSimple(body, userTimeZone, now, result);
-  else result.warnings.push("Unrecognised payload: expected steps/exercise (HC Webhook), data.metrics (Health Auto Export) or {\"steps\": N}.");
+  else result.warnings.push("Unrecognised payload: expected steps/exercise (HC Webhook), data.metrics (Health Auto Export or Marrow) or {\"steps\": N}.");
   return result;
 }
 
@@ -219,6 +233,77 @@ function parseHae(body: Json, userTz: string, out: ParseResult) {
       localDate: localDateOfTimestamp(String(startRaw), userTz) ?? localDate(start, userTz),
     });
   }
+}
+
+// ---------- Marrow (iOS) ----------
+
+function marrowWorkout(raw: Json, userTz: string, now: Date): NormActivity | null {
+  const startRaw = raw.start ?? raw.start_time;
+  const start = parseTimestamp(startRaw);
+  if (!start) return null;
+  const end = parseTimestamp(raw.end ?? raw.end_time);
+  const minutes = num(raw.duration_min);
+  const durationSec = Math.round(minutes !== null ? minutes * 60 : end ? (end.getTime() - start.getTime()) / 1000 : 0);
+  const km = num(raw.distance_km);
+  const mi = num(raw.distance_mi);
+  const m = num(raw.distance_m);
+  const distanceM = km !== null ? km * 1000 : mi !== null ? mi * 1609.344 : m;
+  const rawType = raw.activity ?? raw.type ?? raw.name;
+  if (start.getTime() > now.getTime() + 60_000) return null;
+  return {
+    source: "apple",
+    // Marrow sends no workout id; start + type is stable across its overlapping re-sends.
+    externalId: typeof raw.id === "string" && raw.id ? raw.id : `t:${start.toISOString()}|${String(rawType)}`,
+    type: normalizeActivityType(rawType),
+    rawType: rawType === undefined ? null : String(rawType),
+    title: null,
+    startTime: start,
+    durationSec: Math.max(0, durationSec),
+    distanceM,
+    calories: num(raw.kcal ?? raw.calories),
+    avgHr: num(raw.avg_hr),
+    localDate: localDateOfTimestamp(String(startRaw), userTz) ?? localDate(start, userTz),
+  };
+}
+
+function marrowSteps(dateRaw: unknown, qtyRaw: unknown, userTz: string, today: string, out: ParseResult) {
+  const qty = num(qtyRaw);
+  if (qty === null || typeof dateRaw !== "string") return;
+  // Plain days ("2026-12-14") are already local; parsing them as instants would shift them a day west of UTC.
+  const date = DAY_RE.test(dateRaw.trim()) ? dateRaw.trim() : localDateOfTimestamp(dateRaw, userTz);
+  if (!date || date > today) return;
+  out.steps.push({ sourceKey: "apple:marrow", recordKey: `day:${date}`, localDate: date, count: Math.round(qty) });
+}
+
+function parseMarrow(body: Json, userTz: string, now: Date, out: ParseResult) {
+  out.source = "apple";
+  const today = localDate(now, userTz);
+  if (Array.isArray(body.rows)) {
+    const kind = String(body.kind ?? "").toLowerCase();
+    for (const row of arr(body.rows)) {
+      if (!isObj(row)) continue;
+      const metric = String(row.metric ?? "").toLowerCase();
+      if (metric === "step_count" || metric === "steps") marrowSteps(row.date, row.value ?? row.qty, userTz, today, out);
+      else if (kind.startsWith("workout") || "activity" in row) {
+        const a = marrowWorkout(row, userTz, now);
+        if (a) out.activities.push(a);
+      }
+    }
+  } else {
+    const data = body.data as Json;
+    for (const metric of arr(data.metrics)) {
+      if (!isObj(metric)) continue;
+      const name = String(metric.name ?? "").toLowerCase();
+      if (name !== "step_count" && name !== "steps") continue;
+      for (const d of arr(metric.data)) if (isObj(d)) marrowSteps(d.date, d.qty, userTz, today, out);
+    }
+    for (const raw of arr(data.workouts)) {
+      if (!isObj(raw)) continue;
+      const a = marrowWorkout(raw, userTz, now);
+      if (a) out.activities.push(a);
+    }
+  }
+  if (!out.steps.length && !out.activities.length) out.warnings.push("Marrow sent nothing this app uses. Pick Workouts or Health metrics (steps).");
 }
 
 // ---------- Simple JSON (iOS Shortcut or anything else) ----------

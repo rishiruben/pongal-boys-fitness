@@ -41,51 +41,80 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
   const isAdmin = me.id === s.adminUserId;
   const lastOk = events.find((e) => e.ok);
 
+  const shortcutSteps = s.iosShortcutUrl ? (
+    <ol className="steps">
+      <li>
+        <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" />
+      </li>
+      <li>
+        <a className="btn small" href={s.iosShortcutUrl}>
+          Get the Pongal Sync shortcut
+        </a>{" "}
+        and tap <em>Add Shortcut</em>. Paste your link when it asks.
+      </li>
+      <li>Run it once from the Shortcuts app and tap <em>Allow</em> for Health.</li>
+      <li>
+        In Shortcuts, open <em>Automation</em> → <em>+</em> → <em>App</em> → choose <em>WhatsApp</em> → <em>Is Closed</em> → <em>Run Immediately</em> → pick <em>Pongal Sync</em>.
+      </li>
+    </ol>
+  ) : (
+    <ol className="steps">
+      <li>
+        <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" />
+      </li>
+      <li>
+        Open <em>Shortcuts</em> → <em>+</em>. Add <em>Find Health Samples</em>: Type <em>Steps</em>, Start Date <em>is today</em>, Group By <em>Day</em>.
+      </li>
+      <li>
+        Add <em>Get Contents of URL</em>. Paste your link, tap <em>Show More</em>: Method <em>POST</em>, Request Body <em>JSON</em>, add a Number field <em>steps</em> set to <em>Health Samples</em>.
+      </li>
+      <li>Name it Pongal Sync and run it once. Tap <em>Allow</em> for Health.</li>
+      <li>
+        Open <em>Automation</em> → <em>+</em> → <em>App</em> → <em>WhatsApp</em> → <em>Is Closed</em> → <em>Run Immediately</em> → <em>Pongal Sync</em>.
+      </li>
+    </ol>
+  );
+
   const ios = (
     <details className="card device" open={platform !== "android"}>
       <summary>
         <span className="brand-tile">
           <Icon name="brand-apple" size={20} />
         </span>
-        <h2>iPhone steps</h2>
+        <h2>iPhone steps and workouts</h2>
         {live.some((l) => l.source === "apple") ? <span className="pill ok">Working</span> : null}
       </summary>
-      {s.iosShortcutUrl ? (
-        <ol className="steps">
-          <li>
-            <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" />
-          </li>
-          <li>
-            <a className="btn small primary" href={s.iosShortcutUrl}>
-              Get the Pongal Sync shortcut
-            </a>{" "}
-            and tap <em>Add Shortcut</em>. Paste your link when it asks.
-          </li>
-          <li>Run it once from the Shortcuts app and tap <em>Allow</em> for Health.</li>
-          <li>
-            In Shortcuts, open <em>Automation</em> → <em>+</em> → <em>App</em> → choose <em>WhatsApp</em> → <em>Is Closed</em> → <em>Run Immediately</em> → pick <em>Pongal Sync</em>.
-          </li>
-        </ol>
-      ) : (
-        <ol className="steps">
-          <li>
-            <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" />
-          </li>
-          <li>
-            Open <em>Shortcuts</em> → <em>+</em>. Add <em>Find Health Samples</em>: Type <em>Steps</em>, Start Date <em>is today</em>, Group By <em>Day</em>.
-          </li>
-          <li>
-            Add <em>Get Contents of URL</em>. Paste your link, tap <em>Show More</em>: Method <em>POST</em>, Request Body <em>JSON</em>, add a Number field <em>steps</em> set to <em>Health Samples</em>.
-          </li>
-          <li>Name it Pongal Sync and run it once. Tap <em>Allow</em> for Health. Your steps should show on the board.</li>
-          <li>
-            Open <em>Automation</em> → <em>+</em> → <em>App</em> → <em>WhatsApp</em> → <em>Is Closed</em> → <em>Run Immediately</em> → <em>Pongal Sync</em>. Now it syncs every time you close WhatsApp. Any app you open daily works.
-          </li>
-        </ol>
-      )}
+      <p className="sub">Uses Marrow, a free app that sends your Apple Health data here on its own. About five minutes, once.</p>
+      <ol className="steps">
+        <li>
+          <a className="btn small primary" href="https://apps.apple.com/us/app/marrow-health-export-ai/id6800819435" target="_blank" rel="noreferrer">
+            Get Marrow (free)
+          </a>{" "}
+          and allow it to read Apple Health. Steps and Workouts are the ones that matter.
+        </li>
+        <li>
+          <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" />
+        </li>
+        <li>
+          In Marrow, open <em>Connects</em> → <em>Exports</em>, turn on <em>Automated</em>, then tap <em>New Automation</em>. Paste your link as the <em>Address</em>, choose
+          Data <em>Workouts</em> and <em>JSON</em>, set it to every <em>1 hour</em>, and tap <em>Run now</em>.
+        </li>
+        <li>
+          Tap <em>New Automation</em> again with the same link, this time with Data <em>Health metrics</em>. Tap <em>Run now</em>. That one carries your steps.
+        </li>
+        <li>
+          In iPhone <em>Settings</em> → <em>General</em> → <em>Background App Refresh</em>, leave Marrow on, and don&apos;t swipe Marrow away in the app switcher.
+        </li>
+      </ol>
       <p className="fine">
-        iPhone only lets apps read Health while the phone is unlocked, which is why it runs after WhatsApp instead of on a timer. If you already pay for Health Auto Export or Health Webhook, paste the same link there instead.
+        iPhone hides Health data while the phone is locked, so new workouts arrive after you next unlock it, usually within the hour. Marrow&apos;s free plan allows three
+        automations; this uses two. If you already pay for Health Auto Export or Health Webhook, paste the same link there instead.
       </p>
+      <details className="more">
+        <summary>Rather not install an app? Steps only, with a shortcut</summary>
+        {shortcutSteps}
+        <p className="fine">This sends steps each time you close WhatsApp. Add workouts by hand on the Me page.</p>
+      </details>
     </details>
   );
 

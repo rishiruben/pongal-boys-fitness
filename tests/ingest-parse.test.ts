@@ -101,6 +101,51 @@ test("Health Auto Export: step_count metric and workouts", () => {
   assert.equal(w.localDate, "2026-12-14");
 });
 
+test("Marrow: nested workouts and plain-day step totals", () => {
+  // Shapes from https://marrowhealthapp.com/automations
+  const body = {
+    data: {
+      workouts: [
+        { activity: "Running", start: "2026-12-14T12:43:41Z", end: "2026-12-14T13:13:53Z", duration_min: 30.2, kcal: 512, distance_mi: 3.06, avg_hr: 174, source: "Apple Watch" },
+        { activity: "Traditional Strength Training", start: "2026-12-14T23:30:00Z", end: "2026-12-15T00:15:00Z", duration_min: 45, kcal: 280, source: "Apple Watch" },
+      ],
+    },
+  };
+  assert.equal(detectFormat(body), "marrow");
+  const r = parsePayload(body, NY, new Date("2026-12-15T02:00:00Z"));
+  assert.equal(r.activities.length, 2);
+  const [run, lift] = r.activities;
+  assert.equal(run.type, "run");
+  assert.equal(run.durationSec, 1812);
+  assert.equal(Math.round(run.distanceM!), 4925);
+  assert.equal(run.calories, 512);
+  assert.equal(run.avgHr, 174);
+  assert.equal(run.localDate, "2026-12-14");
+  assert.equal(run.externalId, "t:2026-12-14T12:43:41.000Z|Running");
+  assert.equal(lift.type, "strength");
+  assert.equal(lift.distanceM, null);
+  // 18:30 in New York, even though it is already the 15th in UTC.
+  assert.equal(lift.localDate, "2026-12-14");
+
+  const metrics = { data: { metrics: [{ name: "step_count", units: "count", data: [{ date: "2026-12-13", qty: 8746 }, { date: "2026-12-14", qty: 4200.4 }] }] } };
+  assert.equal(detectFormat(metrics), "marrow");
+  const m = parsePayload(metrics, NY, now);
+  assert.deepEqual(m.steps, [
+    { sourceKey: "apple:marrow", recordKey: "day:2026-12-13", localDate: "2026-12-13", count: 8746 },
+    { sourceKey: "apple:marrow", recordKey: "day:2026-12-14", localDate: "2026-12-14", count: 4200 },
+  ]);
+});
+
+test("Marrow: Rows shape", () => {
+  const steps = { source: "marrow", kind: "metrics", sent_at: "2026-12-14T19:00:00Z", rows: [{ metric: "step_count", units: "count", date: "2026-12-14", value: 9100 }, { metric: "heart_rate", units: "bpm", date: "2026-12-14", value: 71 }] };
+  assert.equal(detectFormat(steps), "marrow");
+  assert.equal(parsePayload(steps, NY, now).steps[0].count, 9100);
+  const workouts = { source: "marrow", kind: "workouts", rows: [{ activity: "Cycling", start: "2026-12-14T14:00:00Z", duration_min: 40, distance_mi: 10 }] };
+  const w = parsePayload(workouts, NY, now).activities[0];
+  assert.equal(w.type, "ride");
+  assert.equal(w.durationSec, 2400);
+});
+
 test("junk is reported, not crashed on", () => {
   assert.equal(parsePayload("hello", NY, now).format, "unknown");
   assert.equal(parsePayload({ foo: 1 }, NY, now).format, "unknown");
