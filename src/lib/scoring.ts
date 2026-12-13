@@ -8,7 +8,7 @@ import { getKind, STEPS_DAILY_CAP, STEPS_PER_POINT } from "./activities";
 export const MIN_SESSION_SEC = 120;
 /** Points needed for a day to count towards a streak. */
 export const ACTIVE_DAY_POINTS = 5;
-/** Two sessions from different sources are the same workout if they overlap this much. */
+/** Two sessions are the same workout if they overlap this much (any source: Apple Health and Health Connect merge several apps). */
 const OVERLAP_SAME_WORKOUT = 0.5;
 /** When the same workout arrives from several sources, keep the most detailed one. */
 const SOURCE_PRIORITY: Record<string, number> = { strava: 3, apple: 2, android: 2, manual: 1 };
@@ -60,10 +60,12 @@ export function stepPoints(steps: number): number {
 }
 
 /**
- * Score a user's sessions and mark cross-source duplicates (e.g. one Apple Watch run
- * that reaches us via both Strava and Apple Health). Within an overlapping pair, the
- * higher-priority source wins; ties go to the higher-scoring copy. Hand-added sessions
- * carry no real clock time, so they are never matched by overlap.
+ * Score a user's sessions and mark duplicates: one workout that reaches us twice, either via
+ * two routes (Strava and Apple Health) or because two apps on the phone both wrote it to Apple
+ * Health / Health Connect (a gym app's "Strength" plus the watch's generic "Workout"). Within an
+ * overlapping pair the higher-priority source wins, then a named activity beats a generic
+ * "other", then the higher-scoring copy. Hand-added sessions carry no real clock time, so they
+ * are never matched by overlap.
  */
 export function scoreActivities<T extends ActivityInput>(activities: T[]): ScoredActivity<T>[] {
   const scored: ScoredActivity<T>[] = activities.map((activity) => ({ activity, ...activityPoints(activity), duplicateOf: null }));
@@ -73,7 +75,7 @@ export function scoreActivities<T extends ActivityInput>(activities: T[]): Score
     list.push(s);
     byUser.set(s.activity.userId, list);
   }
-  const rank = (s: ScoredActivity<T>) => (SOURCE_PRIORITY[s.activity.source] ?? 0) * 1000 + s.points;
+  const rank = (s: ScoredActivity<T>) => (SOURCE_PRIORITY[s.activity.source] ?? 0) * 1000 + (s.activity.type === "other" ? 0 : 100) + s.points;
   for (const list of byUser.values()) {
     list.sort((a, b) => a.activity.startTime.getTime() - b.activity.startTime.getTime());
     for (let i = 0; i < list.length; i++) {
@@ -85,7 +87,7 @@ export function scoreActivities<T extends ActivityInput>(activities: T[]): Score
         const b = list[j];
         const bStart = b.activity.startTime.getTime();
         if (bStart >= aEnd) break;
-        if (b.duplicateOf || b.activity.source === a.activity.source || b.activity.source === "manual") continue;
+        if (b.duplicateOf || b.activity.source === "manual") continue;
         const bEnd = bStart + b.activity.durationSec * 1000;
         const overlap = Math.min(aEnd, bEnd) - Math.max(aStart, bStart);
         const shorter = Math.max(1, Math.min(aEnd - aStart, bEnd - bStart));

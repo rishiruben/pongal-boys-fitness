@@ -96,11 +96,11 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
           <CopyButton text={syncUrl} label="Copy your sync link" className="btn small" />
         </li>
         <li>
-          In Marrow, open <em>Connects</em> → <em>Exports</em>, turn on <em>Automated</em>, then tap <em>New Automation</em>. Paste your link as the <em>Address</em>, choose
+          In Marrow, open <em>Connects</em> → <em>Exports</em> → <em>Custom connection</em> (last in the list), turn on <em>Automated</em>, then tap <em>New Automation</em>. Paste your link as the <em>Address</em>, choose
           Data <em>Workouts</em> and <em>JSON</em>, set it to every <em>1 hour</em>, and tap <em>Run now</em>.
         </li>
         <li>
-          Tap <em>New Automation</em> again with the same link, this time with Data <em>Health metrics</em>. Tap <em>Run now</em>. That one carries your steps.
+          Back in <em>Custom connection</em>, tap <em>New Automation</em> again with the same link, this time with Data <em>Health metrics</em>. Tap <em>Run now</em>. That one carries your steps.
         </li>
         <li>
           In iPhone <em>Settings</em> → <em>General</em> → <em>Background App Refresh</em>, leave Marrow on, and don&apos;t swipe Marrow away in the app switcher.

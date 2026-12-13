@@ -62,9 +62,19 @@ test("back-to-back workouts from different sources both count", () => {
   assert.ok(scored.every((x) => x.duplicateOf === null));
 });
 
-test("two overlapping workouts from the same app both count", () => {
-  const s1 = act({ id: "1" });
-  const s2 = act({ id: "2", startTime: new Date("2026-12-14T12:05:00Z") });
+test("one gym session written to Apple Health by two apps counts once, as the named activity", () => {
+  // Real Marrow payload shape: the watch's generic "Workout" and a gym app's "Strength", 59 s apart.
+  const generic = act({ id: "g", source: "apple", type: "other", distanceM: 145, durationSec: 2714, startTime: new Date("2026-12-14T10:57:00Z") });
+  const named = act({ id: "n", source: "apple", type: "strength", distanceM: 145, durationSec: 2718, startTime: new Date("2026-12-14T10:57:59Z") });
+  const r = scoreActivities([generic, named]);
+  assert.equal(r.find((x) => x.activity.id === "n")!.duplicateOf, null);
+  assert.equal(r.find((x) => x.activity.id === "g")!.duplicateOf, "n");
+  assert.equal(r.find((x) => x.activity.id === "g")!.points, 0);
+});
+
+test("two back-to-back sessions from the same app both count", () => {
+  const s1 = act({ id: "1", source: "apple" });
+  const s2 = act({ id: "2", source: "apple", type: "strength", distanceM: null, startTime: new Date("2026-12-14T12:31:00Z") });
   assert.ok(scoreActivities([s1, s2]).every((x) => x.duplicateOf === null));
 });
 
