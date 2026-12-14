@@ -11,7 +11,7 @@ import { isValidTimeZone, localDate } from "@/lib/time";
 import { ensureWebhookSubscription } from "@/lib/strava";
 import { isTheme } from "@/lib/themes";
 import { isMode, saveMode } from "@/lib/appearance";
-import { findOpenByCode, rememberCompetition } from "@/lib/competitions";
+import { findOpenByCode, openFirstCompetition, rememberCompetition } from "@/lib/competitions";
 import { isCode } from "@/lib/competition-core";
 
 const clean = (v: FormDataEntryValue | null, max = 60) => String(v ?? "").trim().slice(0, max);
@@ -40,13 +40,18 @@ export async function joinChallenge(_: FormState, form: FormData): Promise<FormS
   if (count === 0) await saveSettings({ adminUserId: user.id });
   await startSession(user.loginToken);
   // An invite shared from a competition carries its code: join that competition straight away.
+  // A plain app invite (the links already in the group chat) joins the original group competition,
+  // so nobody who joins that way lands in "You're not in a competition yet".
   const competitionCode = clean(form.get("competitionCode"), 8);
-  if (isCode(competitionCode)) {
-    const comp = await findOpenByCode(competitionCode);
-    if (comp) {
-      await prisma.membership.create({ data: { competitionId: comp.id, userId: user.id } });
-      await rememberCompetition(comp.id);
-    }
+  const comp = isCode(competitionCode) ? await findOpenByCode(competitionCode) : await openFirstCompetition();
+  if (comp) {
+    // upsert: ensureFirstCompetition may already have added this brand-new person.
+    await prisma.membership.upsert({
+      where: { competitionId_userId: { competitionId: comp.id, userId: user.id } },
+      create: { competitionId: comp.id, userId: user.id },
+      update: {},
+    });
+    await rememberCompetition(comp.id);
   }
   redirect("/sync?welcome=1");
 }

@@ -106,6 +106,13 @@ export function recordWrongCode(userId: string) {
   recent(userId).push(Date.now());
 }
 
+/** The original group competition (made from the old challenge settings), if it hasn't finished. */
+export async function openFirstCompetition() {
+  await ensureFirstCompetition();
+  const yesterday = addDays(localDate(new Date(), "UTC"), -1);
+  return prisma.competition.findFirst({ where: { id: FIRST_ID, endDate: { gte: yesterday } } });
+}
+
 /** An unfinished competition with this code, if any. */
 export function findOpenByCode(code: string) {
   const yesterday = addDays(localDate(new Date(), "UTC"), -1);
