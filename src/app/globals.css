@@ -154,11 +154,14 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Taking the viewport's overflow here leaves body's own overflow-x on body, see below. */
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
-  /* A page dragged sideways by a tab swipe must not make the screen scroll sideways. */
+  /* A page slid sideways by a tab swipe must not widen the page: on a phone that briefly zooms the
+     layout out and pushes the fixed tab bar off the bottom of the screen. */
   overflow-x: clip;
   background: var(--bg);
   color: var(--ink);
@@ -1608,7 +1611,7 @@ summary .brand-tile + h2,
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
-  transition: background-color 120ms ease-out, color 120ms ease-out;
+  /* No fade: a cross-fade leaves a frame with no pill at all while the label snaps open. */
 }
 
 .bottom-nav a:not(.active) > span:last-child {

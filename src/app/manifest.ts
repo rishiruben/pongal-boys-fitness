@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { PAGE_BG } from "@/lib/appearance";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -6,9 +7,11 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Pongal Fit",
     start_url: "/",
     display: "standalone",
-    // No theme_color on purpose: Chrome on Android paints an installed app's bottom system bar with it,
-    // in light and dark alike, which left a white bar under the dark theme. Without it the bar follows the phone.
-    background_color: "#111113",
+    // Chrome on Android (155+) paints the strip behind an installed app's system navigation bar with
+    // background_color, fixed at install, whatever the page or phone theme (crbug.com/575053132). Dark
+    // matches the dark theme and the always-dark tab bar. No theme_color: the page's meta theme-color
+    // already follows Light/Dark for the status bar.
+    background_color: PAGE_BG.dark,
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
