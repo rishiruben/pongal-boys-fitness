@@ -4,6 +4,12 @@ const nextConfig: NextConfig = {
   // better-sqlite3 is a native module; keep it out of the server bundle.
   serverExternalPackages: ["better-sqlite3"],
   poweredByHeader: false,
+  experimental: {
+    // Keep pages in the phone's memory so switching tabs doesn't wait on the server.
+    // The tab bar preloads every tab in full (prefetch={true}), cached for `static` seconds;
+    // pages opened any other way stay for `dynamic` seconds. Saving anything clears the cache.
+    staleTimes: { dynamic: 30, static: 60 },
+  },
   async headers() {
     return [
       {

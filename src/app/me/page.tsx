@@ -17,7 +17,8 @@ import Icon, { KindIcon } from "@/components/Icon";
 import { getMode, MODES } from "@/lib/appearance";
 import { getSettings } from "@/lib/settings";
 import { currentMembership } from "@/lib/competitions";
-import { deleteActivity, setMode, signOut } from "../actions";
+import { deleteActivity, signOut } from "../actions";
+import { ModePicker } from "@/components/QuickToggles";
 
 const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -190,15 +191,7 @@ export default async function MePage() {
       <section className="card">
         <div className="card-head">
           <h2>Appearance</h2>
-          <div className="seg" role="group" aria-label="Appearance">
-            {MODES.map((m) => (
-              <form key={m.key} action={setMode.bind(null, m.key)}>
-                <button className={mode === m.key ? "on" : undefined} aria-pressed={mode === m.key}>
-                  {m.label}
-                </button>
-              </form>
-            ))}
-          </div>
+          <ModePicker mode={mode} modes={MODES.map((m) => ({ key: m.key, label: m.label }))} />
         </div>
         <p className="fine">Auto matches your phone. This changes only this device.</p>
       </section>

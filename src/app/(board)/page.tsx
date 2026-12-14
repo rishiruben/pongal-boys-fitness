@@ -4,7 +4,7 @@ import { currentUser } from "@/lib/session";
 import { loadBoard } from "@/lib/board";
 import { getSettings } from "@/lib/settings";
 import { publicBaseUrl } from "@/lib/strava";
-import { toggleCheer } from "../actions";
+import { CheerButton } from "@/components/QuickToggles";
 import Leaderboard from "@/components/Leaderboard";
 import AutoRefresh from "@/components/AutoRefresh";
 import PasteLink from "@/components/PasteLink";
@@ -212,11 +212,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
                   <div className="feed-side">
                     <span className="pts">+{pts(f.points)}</span>
                     {own ? null : (
-                      <form action={toggleCheer.bind(null, f.id)}>
-                        <button className={`cheer${cheered ? " on" : ""}`} aria-pressed={cheered}>
-                          {cheered ? "Cheered" : "Cheer"}
-                        </button>
-                      </form>
+                      <CheerButton activityId={f.id} cheered={cheered} />
                     )}
                   </div>
                 </li>

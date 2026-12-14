@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 const ICONS: Record<string, React.ReactNode> = {
   board: <path d="M5 20V12M12 20V5M19 20v-5" />,
@@ -34,14 +35,58 @@ const TABS = [
   { href: "/rules", label: "Points", icon: "points" },
 ];
 
+/**
+ * Entrance motion plays once, when the app opens. After that (or as soon as the person taps a
+ * link) <html data-nav> is set, and the CSS and CountUp show every later page at once.
+ */
+function useMotionOnce() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const settle = () => {
+      root.dataset.nav = "1";
+    };
+    const onClick = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest("a[href^='/'], button")) settle();
+    };
+    const timer = setTimeout(settle, 1800);
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("popstate", settle);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", settle);
+    };
+  }, []);
+}
+
 export default function BottomNav({ needsSync }: { needsSync: boolean }) {
   const path = usePathname();
+  useMotionOnce();
+  // The highlight moves to the tapped tab straight away, before the page arrives.
+  // Forgotten as soon as the page changes, so Back and Forward highlight the right tab.
+  const [tapped, setTapped] = useState<string | null>(null);
+  const [seenPath, setSeenPath] = useState(path);
+  if (seenPath !== path) {
+    setSeenPath(path);
+    setTapped(null);
+  }
+  const shown = tapped ?? path;
   return (
     <nav className="bottom-nav" aria-label="Main">
       {TABS.map((t) => {
-        const active = t.href === "/" ? path === "/" : path.startsWith(t.href);
+        const current = t.href === "/" ? path === "/" : path.startsWith(t.href);
+        const active = t.href === "/" ? shown === "/" : shown.startsWith(t.href);
         return (
-          <Link key={t.href} href={t.href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined}>
+          <Link
+            key={t.href}
+            href={t.href}
+            prefetch={true}
+            onClick={(e) => {
+              if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) setTapped(t.href);
+            }}
+            className={active ? "active" : undefined}
+            aria-current={current ? "page" : undefined}
+          >
             <span className="nav-icon" aria-hidden>
               <svg viewBox="0 0 24 24">{ICONS[t.icon]}</svg>
               {t.href === "/sync" && needsSync ? <span className="nav-badge" /> : null}

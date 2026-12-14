@@ -706,6 +706,14 @@ details > * + * {
   transform: scale(0.97);
 }
 
+/* Taps register at once: no double-tap-to-zoom wait on links and buttons. */
+a,
+button,
+summary,
+label {
+  touch-action: manipulation;
+}
+
 .btn:disabled {
   opacity: 0.6;
   cursor: default;
@@ -1598,7 +1606,7 @@ summary .brand-tile + h2,
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
-  transition: background-color 200ms ease-out, color 200ms ease-out;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
 }
 
 .bottom-nav a:not(.active) > span:last-child {
@@ -2409,9 +2417,10 @@ summary .brand-tile + h2,
 
 /* ---------- page entrance: blocks soften into place one after another ---------- */
 
+/* No blur: filter animations are slow on phones and leave the page looking out of focus. */
 @keyframes reveal {
-  from { opacity: 0; transform: translateY(10px); filter: blur(5px); }
-  to { opacity: 1; transform: none; filter: none; }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes grow-y {
@@ -2432,16 +2441,20 @@ summary .brand-tile + h2,
 }
 
 .reveal > * {
-  animation: reveal 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: reveal 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
-.reveal > :nth-child(2) { animation-delay: 80ms; }
-.reveal > :nth-child(3) { animation-delay: 160ms; }
-.reveal > :nth-child(4) { animation-delay: 240ms; }
-.reveal > :nth-child(5) { animation-delay: 320ms; }
-.reveal > :nth-child(6) { animation-delay: 400ms; }
-.reveal > :nth-child(7) { animation-delay: 480ms; }
-.reveal > :nth-child(n + 8) { animation-delay: 560ms; }
+.reveal > :nth-child(2) { animation-delay: 40ms; }
+.reveal > :nth-child(3) { animation-delay: 80ms; }
+.reveal > :nth-child(4) { animation-delay: 120ms; }
+.reveal > :nth-child(5) { animation-delay: 160ms; }
+.reveal > :nth-child(n + 6) { animation-delay: 200ms; }
+
+/* Entrance motion is for opening the app. Once the person has tapped anything, <html data-nav>
+   is set (BottomNav) and every later page appears at once. Loading skeletons keep their shimmer. */
+html[data-nav] main *:not(.sk):not(.skeleton) {
+  animation: none !important;
+}
 
 .ring-fill {
   animation: ring-draw 1200ms cubic-bezier(0.2, 0.7, 0.2, 1) 300ms both;
