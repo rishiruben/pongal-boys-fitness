@@ -25,12 +25,13 @@ function useBrowserTimeZone() {
   return tz;
 }
 
-export function JoinForm({ code }: { code: string }) {
+export function JoinForm({ code, competitionCode = "" }: { code: string; competitionCode?: string }) {
   const [state, action] = useActionState(joinChallenge, {});
   const tz = useBrowserTimeZone();
   return (
     <form action={action} className="stack">
       <input type="hidden" name="code" value={code} />
+      <input type="hidden" name="competitionCode" value={competitionCode} />
       <input type="hidden" name="timezone" value={tz} />
       <label className="field">
         <span>Your name</span>
@@ -148,28 +149,19 @@ export function ProfileForm({ name, timezone }: { name: string; timezone: string
   );
 }
 
-export function ChallengeForm(props: { name: string; tagline: string; startDate: string; endDate: string; timezone: string; foodEnabled: boolean; iosShortcutUrl: string }) {
+export function ChallengeForm(props: { name: string; tagline: string; timezone: string; foodEnabled: boolean; iosShortcutUrl: string }) {
   const [state, action] = useActionState(updateChallenge, {});
   return (
     <form action={action} className="stack">
       <label className="field">
-        <span>Challenge name</span>
+        <span>Group name</span>
         <input name="name" defaultValue={props.name} maxLength={50} />
       </label>
       <label className="field">
         <span>Tagline</span>
         <input name="tagline" defaultValue={props.tagline} maxLength={80} />
       </label>
-      <div className="two">
-        <label className="field">
-          <span>Starts</span>
-          <input name="startDate" type="date" defaultValue={props.startDate} required />
-        </label>
-        <label className="field">
-          <span>Ends</span>
-          <input name="endDate" type="date" defaultValue={props.endDate} required />
-        </label>
-      </div>
+      <p className="fine">Competition names and dates are set on the Compete tab.</p>
       <label className="field">
         <span>Group time zone</span>
         <input name="timezone" defaultValue={props.timezone} />

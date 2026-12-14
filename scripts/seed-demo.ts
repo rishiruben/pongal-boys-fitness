@@ -30,6 +30,9 @@ async function main() {
   await prisma.activity.deleteMany();
   await prisma.stepEntry.deleteMany();
   await prisma.meal.deleteMany();
+  await prisma.membership.deleteMany();
+  await prisma.team.deleteMany();
+  await prisma.competition.deleteMany();
   await prisma.user.deleteMany();
   await prisma.setting.deleteMany();
 
@@ -49,6 +52,26 @@ async function main() {
     users.push(await prisma.user.create({ data: { ...p, timezone: tz, loginToken: tok(), syncToken: tok() } }));
   }
   await prisma.setting.create({ data: { key: "adminUserId", value: users[0].id } });
+
+  // The live competition (code 4827) in two teams; Pradeep is left without one so the
+  // "pick your team" flow can be tried. Plus a finished one so the Compete tab shows both lists.
+  const live = await prisma.competition.create({
+    data: { name: "Pongal Boys Fitness", startDate: start, endDate: addDays(start, 32), code: "4827", teamsOn: true, createdById: users[0].id },
+  });
+  await prisma.membership.createMany({ data: users.map((u) => ({ competitionId: live.id, userId: u.id })) });
+  const teamPlan = [
+    { name: "Kolam Kings", color: "cobalt", people: ["Rishi", "Arjun", "Vikram"] },
+    { name: "Jaggery Gang", color: "tangerine", people: ["Karthik", "Suresh"] },
+  ];
+  for (const t of teamPlan) {
+    const team = await prisma.team.create({ data: { name: t.name, color: t.color, competitionId: live.id } });
+    const ids = users.filter((u) => t.people.includes(u.name)).map((u) => u.id);
+    await prisma.membership.updateMany({ where: { competitionId: live.id, userId: { in: ids } }, data: { teamId: team.id } });
+  }
+  const past = await prisma.competition.create({
+    data: { name: "Warm-up Weeks", startDate: addDays(today, -30), endDate: addDays(today, -1), code: "1196", teamsOn: false, createdById: users[1].id },
+  });
+  await prisma.membership.createMany({ data: users.slice(0, 4).map((u) => ({ competitionId: past.id, userId: u.id })) });
 
   // Deterministic pseudo-random
   let seed = 42;

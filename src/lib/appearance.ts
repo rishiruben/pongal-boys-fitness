@@ -12,7 +12,7 @@ export const MODES = [
 export type Mode = (typeof MODES)[number]["key"];
 
 /** Page background per scheme; keep in sync with --bg in globals.css. */
-export const PAGE_BG = { light: "#f5f5f6", dark: "#111113" } as const;
+export const PAGE_BG = { light: "#f3f3f5", dark: "#0c0c0e" } as const;
 
 export function isMode(v: unknown): v is Mode {
   return MODES.some((m) => m.key === v);

@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 /** Native share sheet on phones (WhatsApp, Messages); copies the link elsewhere. */
-export default function ShareButton({ url, text, label = "Share invite" }: { url: string; text: string; label?: string }) {
+export default function ShareButton({ url, text, label = "Share invite", className = "btn small" }: { url: string; text: string; label?: string; className?: string }) {
   const [copied, setCopied] = useState(false);
   async function share() {
     if (navigator.share) {
@@ -19,7 +19,7 @@ export default function ShareButton({ url, text, label = "Share invite" }: { url
     setTimeout(() => setCopied(false), 1800);
   }
   return (
-    <button type="button" className="btn small" onClick={share}>
+    <button type="button" className={className} onClick={share}>
       {copied ? "Link copied" : label}
     </button>
   );

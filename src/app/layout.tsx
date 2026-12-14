@@ -4,6 +4,7 @@ import BottomNav from "@/components/BottomNav";
 import prisma from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { getMode, PAGE_BG } from "@/lib/appearance";
+import "@fontsource-variable/manrope";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {

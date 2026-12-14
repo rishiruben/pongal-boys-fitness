@@ -34,6 +34,7 @@ export default function Ring({
             strokeDasharray={c}
             strokeDashoffset={c * (1 - p)}
             transform={`rotate(-90 ${mid} ${mid})`}
+            style={{ "--c": c } as React.CSSProperties}
           />
         ) : null}
       </svg>

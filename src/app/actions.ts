@@ -11,6 +11,8 @@ import { isValidTimeZone, localDate } from "@/lib/time";
 import { ensureWebhookSubscription } from "@/lib/strava";
 import { isTheme } from "@/lib/themes";
 import { isMode, saveMode } from "@/lib/appearance";
+import { findOpenByCode, openFirstCompetition, rememberCompetition } from "@/lib/competitions";
+import { isCode } from "@/lib/competition-core";
 
 const clean = (v: FormDataEntryValue | null, max = 60) => String(v ?? "").trim().slice(0, max);
 
@@ -37,6 +39,20 @@ export async function joinChallenge(_: FormState, form: FormData): Promise<FormS
   const user = await prisma.user.create({ data: { name, emoji, timezone, loginToken: token(18), syncToken: token(18) } });
   if (count === 0) await saveSettings({ adminUserId: user.id });
   await startSession(user.loginToken);
+  // An invite shared from a competition carries its code: join that competition straight away.
+  // A plain app invite (the links already in the group chat) joins the original group competition,
+  // so nobody who joins that way lands in "You're not in a competition yet".
+  const competitionCode = clean(form.get("competitionCode"), 8);
+  const comp = isCode(competitionCode) ? await findOpenByCode(competitionCode) : await openFirstCompetition();
+  if (comp) {
+    // upsert: ensureFirstCompetition may already have added this brand-new person.
+    await prisma.membership.upsert({
+      where: { competitionId_userId: { competitionId: comp.id, userId: user.id } },
+      create: { competitionId: comp.id, userId: user.id },
+      update: {},
+    });
+    await rememberCompetition(comp.id);
+  }
   redirect("/sync?welcome=1");
 }
 
@@ -54,7 +70,8 @@ export async function toggleCheer(activityId: string) {
     if (!a || a.userId === me.id) return;
     await prisma.cheer.create({ data: { activityId, fromUserId: me.id } });
   }
-  revalidatePath("/");
+  // Cheers show on the Board and on player pages.
+  revalidatePath("/", "layout");
 }
 
 /** Manual workout — for anything a watch didn't record (cricket nets, a gym session without a watch). */
@@ -152,23 +169,18 @@ export async function rotateSyncLink() {
 export async function updateChallenge(_: FormState, form: FormData): Promise<FormState> {
   const me = await currentUser();
   const s = await getSettings();
-  if (!me || me.id !== s.adminUserId) return { error: "Only the organiser can change challenge settings." };
-  const startDate = clean(form.get("startDate"), 10);
-  const endDate = clean(form.get("endDate"), 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < startDate) return { error: "Check the dates." };
+  if (!me || me.id !== s.adminUserId) return { error: "Only the organiser can change these settings." };
   const tz = clean(form.get("timezone"), 60);
   await saveSettings({
     name: clean(form.get("name"), 50) || s.name,
     tagline: clean(form.get("tagline"), 80),
-    startDate,
-    endDate,
     timezone: isValidTimeZone(tz) ? tz : s.timezone,
     foodEnabled: form.get("foodEnabled") === "on",
     iosShortcutUrl: clean(form.get("iosShortcutUrl"), 300),
   });
   if (form.get("newInvite") === "on") await saveSettings({ joinCode: token(6).replace(/[-_]/g, "x") });
   revalidatePath("/", "layout");
-  return { ok: true, message: "Challenge updated." };
+  return { ok: true, message: "Settings saved." };
 }
 
 /** Organiser pastes the Strava API app's Client ID and Secret (no server login needed). */
