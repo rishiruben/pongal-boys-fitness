@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSwipeTabs } from "./useSwipeTabs";
 
 const ICONS: Record<string, React.ReactNode> = {
   board: <path d="M5 20V12M12 20V5M19 20v-5" />,
@@ -34,6 +35,9 @@ const TABS = [
   { href: "/sync", label: "Sync", icon: "sync" },
   { href: "/rules", label: "Points", icon: "points" },
 ];
+
+/** Swipe order: left for the next tab, right for the previous one. */
+const TAB_HREFS = TABS.map((t) => t.href);
 
 /**
  * Entrance motion plays once, when the app opens. After that (or as soon as the person taps a
@@ -71,6 +75,11 @@ export default function BottomNav({ needsSync }: { needsSync: boolean }) {
     setTapped(null);
   }
   const shown = tapped ?? path;
+  const onSwipe = useCallback((href: string) => {
+    document.documentElement.dataset.nav = "1";
+    setTapped(href);
+  }, []);
+  useSwipeTabs(TAB_HREFS, path, onSwipe);
   return (
     <nav className="bottom-nav" aria-label="Main">
       {TABS.map((t) => {

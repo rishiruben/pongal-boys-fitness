@@ -158,6 +158,8 @@ html {
 
 body {
   margin: 0;
+  /* A page dragged sideways by a tab swipe must not make the screen scroll sideways. */
+  overflow-x: clip;
   background: var(--bg);
   color: var(--ink);
   font: 16px/1.45 var(--font);
