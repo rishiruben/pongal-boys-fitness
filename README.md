@@ -1,4 +1,4 @@
-# Pongal Boys Fitness
+# Show Up (Pongal Boys Fitness)
 
 A self-hosted fitness and nutrition challenge board with automated Strava workout syncing and a nightly AI-evaluated daily scoring pipeline.
 

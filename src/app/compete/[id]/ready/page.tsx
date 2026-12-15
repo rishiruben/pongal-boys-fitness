@@ -48,7 +48,7 @@ export default async function ReadyPage({ params }: { params: Promise<{ id: stri
 
       <div className="two">
         <CopyButton text={comp.code} label="Copy code" className="btn" />
-        <ShareButton url={invite} text={`Join ${comp.name} on Pongal Fit. The code is ${comp.code}.`} label="Share invite" className="btn" />
+        <ShareButton url={invite} text={`Join ${comp.name} on Show Up. The code is ${comp.code}.`} label="Share invite" className="btn" />
       </div>
 
       <ul className="card facts-list">

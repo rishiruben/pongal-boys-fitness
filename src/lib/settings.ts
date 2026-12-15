@@ -17,7 +17,7 @@ export interface ChallengeSettings {
   joinCode: string;
   /** Member who can change these settings (the first person to join). */
   adminUserId: string | null;
-  /** iCloud link to the shared "Pongal Sync" Shortcut (set by the organiser once it exists). */
+  /** iCloud link to the shared "Show Up Sync" Shortcut (set by the organiser once it exists). */
   iosShortcutUrl: string;
   /** Accent colour for everyone (see lib/themes.ts). */
   theme: ThemeKey;

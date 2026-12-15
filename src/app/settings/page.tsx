@@ -125,7 +125,7 @@ export default async function SettingsPage() {
           <p className="sub">Build it once on your iPhone. Everyone else then installs it with one tap instead of building their own.</p>
           <ol className="steps">
             <li>
-              Open <em>Shortcuts</em> → <em>+</em>. Name it <em>Pongal Sync</em>.
+              Open <em>Shortcuts</em> → <em>+</em>. Name it <em>Show Up Sync</em>.
             </li>
             <li>
               Add <em>Find Health Samples</em>: Type <em>Steps</em>, Start Date <em>is today</em>, Group By <em>Day</em>.
@@ -135,7 +135,7 @@ export default async function SettingsPage() {
             </li>
             <li>Run it once and tap <em>Allow</em>. Your steps appear on the board within seconds.</li>
             <li>
-              Tap <em>ⓘ</em> → <em>Setup</em> → <em>Add Question</em>, pick the URL in <em>Get Contents of URL</em>, and ask “Paste your sync link from the Pongal app”.
+              Tap <em>ⓘ</em> → <em>Setup</em> → <em>Add Question</em>, pick the URL in <em>Get Contents of URL</em>, and ask “Paste your sync link from the Show Up app”.
             </li>
             <li>
               Tap <em>Share</em> → <em>Copy iCloud Link</em> and paste it into <em>iPhone Shortcut link</em> above. The Sync page then shows everyone a one-tap install.

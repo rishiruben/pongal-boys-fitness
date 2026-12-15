@@ -12,6 +12,9 @@ import Icon from "@/components/Icon";
 import Art from "@/components/Art";
 import { disconnectStrava, rotateSyncLink } from "../actions";
 
+const ANDROID_REPO = "https://github.com/rishiruben/show-up-android";
+const ANDROID_APK = `${ANDROID_REPO}/releases/latest/download/show-up.apk`;
+
 const STRAVA_MSG: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "Strava is connected. New workouts will appear within a minute of uploading." },
   cancelled: { ok: false, text: "Strava wasn't connected. Tap Connect Strava to try again." },
@@ -48,13 +51,13 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
       </li>
       <li>
         <a className="btn small" href={s.iosShortcutUrl}>
-          Get the Pongal Sync shortcut
+          Get the Show Up Sync shortcut
         </a>{" "}
         and tap <em>Add Shortcut</em>. Paste your link when it asks.
       </li>
       <li>Run it once from the Shortcuts app and tap <em>Allow</em> for Health.</li>
       <li>
-        In Shortcuts, open <em>Automation</em> → <em>+</em> → <em>App</em> → choose <em>WhatsApp</em> → <em>Is Closed</em> → <em>Run Immediately</em> → pick <em>Pongal Sync</em>.
+        In Shortcuts, open <em>Automation</em> → <em>+</em> → <em>App</em> → choose <em>WhatsApp</em> → <em>Is Closed</em> → <em>Run Immediately</em> → pick <em>Show Up Sync</em>.
       </li>
     </ol>
   ) : (
@@ -68,9 +71,9 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
       <li>
         Add <em>Get Contents of URL</em>. Paste your link, tap <em>Show More</em>: Method <em>POST</em>, Request Body <em>JSON</em>, add a Number field <em>steps</em> set to <em>Health Samples</em>.
       </li>
-      <li>Name it Pongal Sync and run it once. Tap <em>Allow</em> for Health.</li>
+      <li>Name it Show Up Sync and run it once. Tap <em>Allow</em> for Health.</li>
       <li>
-        Open <em>Automation</em> → <em>+</em> → <em>App</em> → <em>WhatsApp</em> → <em>Is Closed</em> → <em>Run Immediately</em> → <em>Pongal Sync</em>.
+        Open <em>Automation</em> → <em>+</em> → <em>App</em> → <em>WhatsApp</em> → <em>Is Closed</em> → <em>Run Immediately</em> → <em>Show Up Sync</em>.
       </li>
     </ol>
   );
@@ -174,59 +177,49 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         {live.some((l) => l.source === "android") ? <span className="pill ok">Working</span> : null}
       </summary>
       <p className="sub">
-        HC Webhook is a free app that sends your steps and workouts here every 30 minutes. It reads Health Connect, where Samsung Health, Fitbit, Google Fit, Garmin and most
-        watches save their data. Setup takes about five minutes, once.
+        The Show Up app sends your steps and workouts here about every 30 minutes. It reads Health Connect, where Samsung Health, Fitbit, Google Fit, Garmin and most
+        watches save their data. Setup takes about two minutes, once.
       </p>
       <ol className="steps">
         <li>
-          <span className="step-title">Install HC Webhook</span>
+          <span className="step-title">Install Show Up for Android</span>
           <span className="step-body">
-            Open the downloaded file. If Android blocks it, tap <em>Settings</em>, turn on <em>Allow from this source</em>, go back and tap <em>Install</em>. If Play Protect warns you,
+            Open the downloaded file. If Android blocks it, tap <em>Settings</em>, turn on <em>Allow from this source</em>, go back and tap <em>Install</em>. If Play Protect asks,
             tap <em>More details</em>, then <em>Install anyway</em>.
           </span>
           <div className="step-action">
-            <a className="btn small primary" href="https://github.com/mcnaveen/health-connect-webhook/releases/latest/download/app-foss-release.apk">
-              Download HC Webhook (free)
+            <a className="btn small primary" href={ANDROID_APK}>
+              Download Show Up (free)
             </a>
           </div>
         </li>
         <li>
-          <span className="step-title">Give it access to Health Connect</span>
+          <span className="step-title">Connect this phone</span>
           <span className="step-body">
-            Open HC Webhook and tap <em>Grant Permissions</em>. Turn on <em>Steps</em> and <em>Exercise</em>, then tap <em>Allow</em>. If it asks about access in the background, allow
-            that too.
+            {platform !== "android"
+              ? "Open this page on your Android phone and tap Connect phone there."
+              : syncUrl.startsWith("https://")
+                ? "Tap the button, then tap Connect in the app. It links the app to your account only."
+                : "Phone sync needs this site's public https address. Open Show Up from the link the organiser shared."}
           </span>
+          {platform === "android" && syncUrl.startsWith("https://") ? (
+            <div className="step-action">
+              <a className="btn small primary" href={`showup://connect?url=${encodeURIComponent(syncUrl)}`}>
+                Connect phone
+              </a>
+            </div>
+          ) : null}
         </li>
         <li>
-          <span className="step-title">Copy your sync link</span>
-          <span className="step-body">It sends data to your account only. Treat it like a password.</span>
-          {copy}
-        </li>
-        <li>
-          <span className="step-title">Set up the webhook</span>
-          <span className="step-body">Back in HC Webhook, fill in:</span>
-          <dl className="fields">
-            <dt>Webhook URL</dt>
-            <dd>Paste your sync link</dd>
-            <dt>Data types</dt>
-            <dd>Steps and Exercise</dd>
-            <dt>Sync mode</dt>
-            <dd>Interval, 30 minutes</dd>
-          </dl>
+          <span className="step-title">Allow access</span>
           <span className="step-body">
-            Leave the local HTTP server off and tap <em>Save configuration</em>.
-          </span>
-        </li>
-        <li>
-          <span className="step-title">Send the first sync</span>
-          <span className="step-body">
-            Tap <em>Sync Now</em>. To confirm, open the menu (⋮), then <em>Webhook Log</em>. Status 200 means it arrived.
+            In Show Up, tap <em>Allow access</em> and turn on <em>Steps</em>, <em>Exercise</em> and <em>Distance</em>. If it offers background sync, allow that too.
           </span>
         </li>
         <li>
           <span className="step-title">Keep it running</span>
           <span className="step-body">
-            In Android <em>Settings</em> → <em>Apps</em> → <em>HC Webhook</em> → <em>Battery</em>, choose <em>Unrestricted</em>. Then, in Health Connect&apos;s <em>App permissions</em>,
+            In Android <em>Settings</em> → <em>Apps</em> → <em>Show Up</em> → <em>Battery</em>, choose <em>Unrestricted</em>. Then, in Health Connect&apos;s <em>App permissions</em>,
             check that your fitness app, such as Samsung Health or Fitbit, is allowed to write Steps and Exercise.
           </span>
         </li>
@@ -236,12 +229,12 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         </li>
       </ol>
       <p className="fine">
-        HC Webhook needs Android 12 or newer. Health Connect is built into Android 14 and later; on Android 12 or 13, install Health Connect from the Play Store first. This free copy
-        comes straight from the developer&apos;s{" "}
-        <a href="https://github.com/mcnaveen/health-connect-webhook" target="_blank" rel="noreferrer">
-          open-source project
-        </a>
-        . The same app costs $14.99 on Google Play, which only adds automatic updates. Workouts come through too, so Strava is optional.
+        Show Up for Android needs Android 9 or newer. Health Connect is built into Android 14 and later; on older phones, install Health Connect from the Play Store first. The
+        app reads only steps, workouts and workout distance, and sends them only to your account here.{" "}
+        <a href={ANDROID_REPO} target="_blank" rel="noreferrer">
+          Its source code
+        </a>{" "}
+        is public, and GitHub builds every release from it. It is a trimmed version of MC.Naveen&apos;s HC Webhook; if you already use HC Webhook, it keeps working.
       </p>
     </details>
   );

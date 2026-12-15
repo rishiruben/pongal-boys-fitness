@@ -241,7 +241,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <h2>Invite friends</h2>
           <p className="sub">The link adds them to {comp.name}. Already in the app? Code {comp.code}.</p>
         </div>
-        <ShareButton url={inviteUrl} text={`Join ${comp.name} on Pongal Fit. The code is ${comp.code}.`} label="Share link" />
+        <ShareButton url={inviteUrl} text={`Join ${comp.name} on Show Up. The code is ${comp.code}.`} label="Share link" />
       </section>
     </div>
   );

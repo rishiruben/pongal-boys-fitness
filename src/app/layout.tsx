@@ -10,9 +10,9 @@ import "./globals.css";
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
   return {
-    title: s.name,
-    description: s.tagline || "Fitness challenge for friends",
-    appleWebApp: { capable: true, title: "Pongal Fit", statusBarStyle: "default" },
+    title: "Show Up",
+    description: s.tagline || "A fitness competition for friends. Points for showing up every day.",
+    appleWebApp: { capable: true, title: "Show Up", statusBarStyle: "default" },
   };
 }
 

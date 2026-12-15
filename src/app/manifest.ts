@@ -3,8 +3,8 @@ import { PAGE_BG } from "@/lib/appearance";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Pongal Boys Fitness",
-    short_name: "Pongal Fit",
+    name: "Show Up",
+    short_name: "Show Up",
     start_url: "/",
     display: "standalone",
     // Chrome on Android (155+) paints the strip behind an installed app's system navigation bar with

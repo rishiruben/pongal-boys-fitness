@@ -72,5 +72,5 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ token: stri
   if (!user) return NextResponse.json({ ok: false, error: "Unknown sync link" }, { status: 404 });
   const q = bareSteps(req.nextUrl.searchParams.get("steps"));
   if (q) return ingest(user, q);
-  return NextResponse.json({ ok: true, message: `This is ${user.name}'s sync link. Paste it into your phone's health sync app — don't share it.` });
+  return NextResponse.json({ ok: true, name: user.name, message: `This is ${user.name}'s sync link. Paste it into your phone's health sync app — don't share it.` });
 }
