@@ -20,7 +20,7 @@ export default async function WelcomePage() {
   const me = await currentUser();
   if (!me) redirect("/");
   const cur = await currentMembership(me);
-  if (!cur) redirect("/compete");
+  if (!cur) redirect("/");
   const b = await loadBoard({ competition: cur.competition, viewerTz: me.timezone, feedLimit: 0 });
   const team = b.teams.find((t) => t.id === cur.teamId);
   if (!team) redirect(b.teams.length ? "/team" : "/");

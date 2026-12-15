@@ -16,8 +16,8 @@ export default async function JoinByCodePage({ params }: { params: Promise<{ cod
   if (!me) redirect("/");
 
   const back = (
-    <Link href="/compete" className="link-btn">
-      Back to competitions
+    <Link href="/" className="link-btn">
+      Back to the Board
     </Link>
   );
   if (!isCode(code) || !codeTriesLeft(me.id)) {

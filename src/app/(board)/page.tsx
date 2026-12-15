@@ -15,20 +15,27 @@ import Ring from "@/components/Ring";
 import Art from "@/components/Art";
 import { TeamColumns, TeamRace } from "@/components/TeamBoard";
 import CountUp from "@/components/CountUp";
-import { canManage, currentMembership } from "@/lib/competitions";
+import CompetitionSheet, { PickButton } from "@/components/CompetitionSheet";
+import { JoinCodeForm } from "@/components/CompeteForms";
+import { canManage, memberCounts, myCompetitions, type MembershipWithCompetition } from "@/lib/competitions";
+import { dayInfo, rangeLabel } from "@/lib/competition-core";
 import { listNames, ordinal, pts, steps, workoutLine } from "@/lib/format";
 import { STEPS_DAILY_CAP, STEPS_PER_POINT } from "@/lib/activities";
 import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
 import { daysBetween, formatDay, timeAgo } from "@/lib/time";
+import { openCompetition } from "../compete-actions";
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const me = await currentUser();
   if (!me) return <SignedOut invalid={sp.signin === "invalid"} />;
 
-  const cur = await currentMembership(me);
+  const { list, today, current: cur } = await myCompetitions(me);
   if (!cur) return <NoCompetition name={me.name} />;
-  const b = await loadBoard({ competition: cur.competition, viewerTz: me.timezone, feedLimit: 15 });
+  const [b, counts] = await Promise.all([
+    loadBoard({ competition: cur.competition, viewerTz: me.timezone, feedLimit: 15 }),
+    memberCounts(list.map((m) => m.competition.id)),
+  ]);
   const mine = b.people.find((p) => p.id === me.id)!;
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
@@ -61,10 +68,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     <div className="reveal">
       <AutoRefresh seconds={60} />
       <header className="top">
-        <Link href="/compete" className="switcher" aria-label={`${comp.name}. See all competitions`}>
-          <h1>{comp.name}</h1>
-          <Icon name="chevron-down" size={22} />
-        </Link>
+        <div className="top-row">
+          <CompetitionSheet name={comp.name} currentId={comp.id}>
+            <CompetitionList list={list} today={today} currentId={comp.id} counts={counts} />
+            <JoinOrStart />
+          </CompetitionSheet>
+          {isAdmin ? (
+            <Link href={`/compete/${comp.id}/edit`} className="icon-btn" aria-label={`Manage ${comp.name}`}>
+              <Icon name="settings" size={20} />
+            </Link>
+          ) : null}
+        </div>
         <p className="sub">
           {b.phase === "live"
             ? `Day ${b.dayNumber} of ${b.totalDays}${daysLeft === 0 ? ", the last day" : ""}`
@@ -233,7 +247,71 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   );
 }
 
-/** Signed in but in no competition yet (new to the app, or every competition was left). */
+/** Every competition you're in, live ones first. Tapping one shows it on this page. */
+function CompetitionList({ list, today, currentId, counts }: { list: MembershipWithCompetition[]; today: string; currentId: string; counts: Map<string, number> }) {
+  const order = { live: 0, upcoming: 1, finished: 2 } as const;
+  const rows = list
+    .map((m) => ({ c: m.competition, info: dayInfo(m.competition, today) }))
+    .sort((x, y) => order[x.info.phase] - order[y.info.phase] || (x.info.phase === "finished" ? y.c.endDate.localeCompare(x.c.endDate) : y.c.startDate.localeCompare(x.c.startDate)));
+  return (
+    <ul className="comp-list">
+      {rows.map(({ c, info }) => {
+        const on = c.id === currentId;
+        const n = counts.get(c.id) ?? 0;
+        const status = info.phase === "live" ? `Day ${info.dayNumber} of ${info.totalDays}` : info.phase === "upcoming" ? `Starts ${formatDay(c.startDate)}` : "Finished";
+        const body = (
+          <>
+            <span className="comp-pick-text">
+              <span className="comp-name">{c.name}</span>
+              <span className="sub">
+                {status} · {rangeLabel(c)} · {n} {n === 1 ? "person" : "people"}
+              </span>
+              {info.phase === "live" ? (
+                <span className="progress" aria-hidden>
+                  <span style={{ width: `${(info.dayNumber / info.totalDays) * 100}%` }} />
+                </span>
+              ) : null}
+            </span>
+            <span className={on ? "pick-mark on" : "pick-mark"} aria-hidden>
+              {on ? <Icon name="check" size={16} /> : null}
+            </span>
+          </>
+        );
+        return (
+          <li key={c.id} className={info.phase === "finished" ? "done" : undefined}>
+            {on ? (
+              <form method="dialog">
+                <button className="comp-pick on" aria-current="true" aria-label={`${c.name}, showing now`}>
+                  {body}
+                </button>
+              </form>
+            ) : (
+              <form action={openCompetition.bind(null, c.id)}>
+                <PickButton label={`Show ${c.name}`}>{body}</PickButton>
+              </form>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Join with a 4-digit code, or start a new competition. */
+function JoinOrStart() {
+  return (
+    <div className="join-start">
+      <h3>Join with a code</h3>
+      <JoinCodeForm />
+      <Link href="/compete/new" className="btn big">
+        <Icon name="plus" size={18} />
+        Start a competition
+      </Link>
+    </div>
+  );
+}
+
+/** Signed in but in no competition yet (new to the app, or every competition was deleted or left). */
 function NoCompetition({ name }: { name: string }) {
   return (
     <div className="reveal">
@@ -242,15 +320,9 @@ function NoCompetition({ name }: { name: string }) {
         <p className="sub">You&apos;re not in a competition yet.</p>
       </header>
       <Art name="hero" />
-      <section className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <h2>Join or start one</h2>
+      <section className="card">
         <p className="sub">Got a 4-digit code from a friend? Join their competition. Or start your own for a month or any dates.</p>
-        <Link href="/compete" className="btn primary big">
-          Join with a code
-        </Link>
-        <Link href="/compete/new" className="btn big">
-          Start a competition
-        </Link>
+        <JoinOrStart />
       </section>
     </div>
   );

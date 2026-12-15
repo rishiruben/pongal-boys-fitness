@@ -12,7 +12,7 @@ export default async function PickTeamPage() {
   const me = await currentUser();
   if (!me) redirect("/");
   const cur = await currentMembership(me);
-  if (!cur) redirect("/compete");
+  if (!cur) redirect("/");
   if (cur.teamId || !cur.competition.teamsOn) redirect("/");
   const b = await loadBoard({ competition: cur.competition, viewerTz: me.timezone, feedLimit: 0 });
   if (!b.teams.length) redirect("/");

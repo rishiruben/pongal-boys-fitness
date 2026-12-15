@@ -2,9 +2,10 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import prisma from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { canManage, codeTriesLeft, findOpenByCode, freeCode, recordWrongCode, rememberCompetition } from "@/lib/competitions";
+import { canManage, codeTriesLeft, COMP_COOKIE, findOpenByCode, freeCode, markCompetitionsSetUp, recordWrongCode, rememberCompetition } from "@/lib/competitions";
 import { isCode } from "@/lib/competition-core";
 import { daysBetween, localDate } from "@/lib/time";
 import type { FormState } from "./actions";
@@ -22,8 +23,24 @@ function refresh() {
 export async function openCompetition(competitionId: string) {
   const me = await requireUser();
   const m = await prisma.membership.findUnique({ where: { competitionId_userId: { competitionId, userId: me.id } } });
-  if (!m) redirect("/compete");
+  if (!m) redirect("/");
   await rememberCompetition(competitionId);
+  refresh();
+  redirect("/");
+}
+
+/**
+ * Organiser: delete a competition for everyone in it, with its teams.
+ * Workouts and steps belong to people, not competitions, so they stay and still count elsewhere.
+ */
+export async function deleteCompetition(competitionId: string) {
+  const me = await requireUser();
+  const comp = await prisma.competition.findUnique({ where: { id: competitionId } });
+  if (!comp || !(await canManage(comp, me.id))) redirect("/");
+  await markCompetitionsSetUp();
+  await prisma.competition.delete({ where: { id: competitionId } });
+  const jar = await cookies();
+  if (jar.get(COMP_COOKIE)?.value === competitionId) jar.delete(COMP_COOKIE);
   refresh();
   redirect("/");
 }
@@ -32,7 +49,7 @@ export async function openCompetition(competitionId: string) {
 export async function manageTeams(competitionId: string) {
   const me = await requireUser();
   const comp = await prisma.competition.findUnique({ where: { id: competitionId } });
-  if (!comp || !(await canManage(comp, me.id))) redirect("/compete");
+  if (!comp || !(await canManage(comp, me.id))) redirect("/");
   const m = await prisma.membership.findUnique({ where: { competitionId_userId: { competitionId, userId: me.id } } });
   if (!m) await prisma.membership.create({ data: { competitionId, userId: me.id } });
   await rememberCompetition(competitionId);
@@ -56,11 +73,11 @@ export async function lookupCode(_: FormState, form: FormData): Promise<FormStat
 /** Join by code (the code, not the id, so knowing the code stays the only way in). */
 export async function joinCompetition(code: string) {
   const me = await requireUser();
-  if (!isCode(code) || !codeTriesLeft(me.id)) redirect("/compete");
+  if (!isCode(code) || !codeTriesLeft(me.id)) redirect("/");
   const comp = await findOpenByCode(code);
   if (!comp) {
     recordWrongCode(me.id);
-    redirect("/compete");
+    redirect("/");
   }
   await prisma.membership.upsert({
     where: { competitionId_userId: { competitionId: comp.id, userId: me.id } },
@@ -109,5 +126,5 @@ export async function updateCompetition(competitionId: string, _: FormState, for
   if ("error" in details) return details;
   await prisma.competition.update({ where: { id: competitionId }, data: details });
   refresh();
-  redirect("/compete");
+  redirect("/");
 }

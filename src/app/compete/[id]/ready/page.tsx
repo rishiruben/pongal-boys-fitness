@@ -19,7 +19,7 @@ export default async function ReadyPage({ params }: { params: Promise<{ id: stri
   if (!me) redirect("/");
   const comp = await prisma.competition.findUnique({ where: { id } });
   if (!comp) notFound();
-  if (!(await canManage(comp, me.id))) redirect("/compete");
+  if (!(await canManage(comp, me.id))) redirect("/");
   const s = await getSettings();
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;

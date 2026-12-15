@@ -16,12 +16,29 @@ function Submit({ children, className = "btn primary" }: { children: React.React
   );
 }
 
+/** The final, red button that deletes a competition. */
+export function DeleteButton({ children, confirm }: { children: React.ReactNode; confirm: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      className="btn danger big"
+      disabled={pending}
+      onClick={(e) => {
+        if (!window.confirm(confirm)) e.preventDefault();
+      }}
+    >
+      {pending ? "Deleting…" : children}
+    </button>
+  );
+}
+
 function Status({ state }: { state: FormState }) {
   if (state.error) return <p className="form-error" role="alert">{state.error}</p>;
   return null;
 }
 
-/** "Have a code?" on the Compete tab. */
+/** "Join with a code" in the Board's competition sheet. */
 export function JoinCodeForm() {
   const [state, action] = useActionState(lookupCode, {});
   return (

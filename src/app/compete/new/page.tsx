@@ -12,7 +12,7 @@ export default async function NewCompetitionPage() {
   return (
     <>
       <header className="page-head">
-        <Link href="/compete" className="link-btn">
+        <Link href="/" className="link-btn">
           Cancel
         </Link>
         <h1 style={{ marginTop: 8 }}>New competition</h1>

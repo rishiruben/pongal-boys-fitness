@@ -13,12 +13,6 @@ const ICONS: Record<string, React.ReactNode> = {
       <path d="M4.5 20c.8-3.5 3.8-5.5 7.5-5.5s6.7 2 7.5 5.5" />
     </>
   ),
-  compete: (
-    <>
-      <path d="M8 21h8M12 17v4M7 4h10M17 4v8a5 5 0 0 1 -10 0v-8" />
-      <path d="M3 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M17 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
-    </>
-  ),
   sync: (
     <>
       <path d="M19.5 10A8 8 0 0 0 5.2 7.5M4.5 4v4h4" />
@@ -30,7 +24,6 @@ const ICONS: Record<string, React.ReactNode> = {
 
 const TABS = [
   { href: "/", label: "Board", icon: "board" },
-  { href: "/compete", label: "Compete", icon: "compete" },
   { href: "/me", label: "Me", icon: "me" },
   { href: "/sync", label: "Sync", icon: "sync" },
   { href: "/rules", label: "Points", icon: "points" },
@@ -38,6 +31,13 @@ const TABS = [
 
 /** Swipe order: left for the next tab, right for the previous one. */
 const TAB_HREFS = TABS.map((t) => t.href);
+
+/** Pages reached from the Board (a person, teams, managing or joining a competition) keep the Board tab lit. */
+const BOARD_PAGES = ["/people", "/team", "/compete"];
+
+function isTab(href: string, path: string) {
+  return href === "/" ? path === "/" || BOARD_PAGES.some((p) => path.startsWith(p)) : path.startsWith(href);
+}
 
 /**
  * Entrance motion plays once, when the app opens. After that (or as soon as the person taps a
@@ -83,8 +83,8 @@ export default function BottomNav({ needsSync }: { needsSync: boolean }) {
   return (
     <nav className="bottom-nav" aria-label="Main">
       {TABS.map((t) => {
-        const current = t.href === "/" ? path === "/" : path.startsWith(t.href);
-        const active = t.href === "/" ? shown === "/" : shown.startsWith(t.href);
+        const current = isTab(t.href, path);
+        const active = isTab(t.href, shown);
         return (
           <Link
             key={t.href}

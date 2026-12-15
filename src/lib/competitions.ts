@@ -11,6 +11,13 @@ import { chooseCompetition, pickCode } from "./competition-core";
 export const COMP_COOKIE = "pbf_comp";
 /** Id of the competition made from the original challenge settings. */
 export const FIRST_ID = "first";
+/** Setting written once competitions exist, so deleting every one of them doesn't bring the first back. */
+const SET_UP_KEY = "competitionsSetUp";
+
+/** Record that competitions are in use. Call before deleting one. */
+export async function markCompetitionsSetUp() {
+  await prisma.setting.upsert({ where: { key: SET_UP_KEY }, create: { key: SET_UP_KEY, value: "1" }, update: {} });
+}
 
 /**
  * Before competitions existed there was one challenge, configured in Settings, and everyone was in it.
@@ -18,6 +25,7 @@ export const FIRST_ID = "first";
  */
 export async function ensureFirstCompetition() {
   if ((await prisma.competition.count()) > 0) return;
+  if (await prisma.setting.findUnique({ where: { key: SET_UP_KEY } })) return;
   const users = await prisma.user.findMany({ select: { id: true } });
   if (!users.length) return;
   const s = await getSettings();
@@ -60,12 +68,25 @@ export function myMemberships(userId: string) {
 
 export type MembershipWithCompetition = Awaited<ReturnType<typeof myMemberships>>[number];
 
-/** The competition this device is looking at (see chooseCompetition), or null if they're in none. */
-export async function currentMembership(user: { id: string; timezone: string }): Promise<MembershipWithCompetition | null> {
+/** Every competition someone is in, and the one this device is looking at (see chooseCompetition). */
+export async function myCompetitions(user: { id: string; timezone: string }) {
   await ensureFirstCompetition();
   const list = await myMemberships(user.id);
   const preferred = (await cookies()).get(COMP_COOKIE)?.value ?? null;
-  return chooseCompetition(list, localDate(new Date(), user.timezone), preferred);
+  const today = localDate(new Date(), user.timezone);
+  return { list, today, current: chooseCompetition(list, today, preferred) };
+}
+
+/** The competition this device is looking at, or null if they're in none. */
+export async function currentMembership(user: { id: string; timezone: string }): Promise<MembershipWithCompetition | null> {
+  return (await myCompetitions(user)).current;
+}
+
+/** How many people are in each of these competitions. */
+export async function memberCounts(ids: string[]): Promise<Map<string, number>> {
+  if (!ids.length) return new Map();
+  const rows = await prisma.membership.groupBy({ by: ["competitionId"], where: { competitionId: { in: ids } }, _count: { _all: true } });
+  return new Map(rows.map((r) => [r.competitionId, r._count._all]));
 }
 
 /** Remember which competition this device shows. Only call from server actions or route handlers. */

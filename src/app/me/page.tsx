@@ -94,8 +94,8 @@ export default async function MePage() {
             <h2>Join a competition</h2>
             <p className="sub">Your workouts and steps count once you&apos;re in one.</p>
           </div>
-          <Link href="/compete" className="btn primary small">
-            Compete
+          <Link href="/" className="btn primary small">
+            Join
           </Link>
         </section>
       )}

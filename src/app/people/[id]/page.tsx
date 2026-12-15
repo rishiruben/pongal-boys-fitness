@@ -24,7 +24,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   if (id === me.id) redirect("/me");
 
   const cur = await currentMembership(me);
-  if (!cur) redirect("/compete");
+  if (!cur) redirect("/");
   const b = await loadBoard({ competition: cur.competition, viewerTz: me.timezone, feedLimit: 0 });
   const p = b.people.find((x) => x.id === id);
   if (!p) notFound();
