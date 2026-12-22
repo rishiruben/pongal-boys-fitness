@@ -1,61 +1,38 @@
 # Show Up (Pongal Boys Fitness)
 
-A self-hosted fitness and nutrition challenge board with automated Strava workout syncing and a nightly AI-evaluated daily scoring pipeline.
+A self-hosted fitness competition for a group of friends. Steps and workouts sync from people's phones, turn into points, and everyone shows up on one Board.
 
-## Features
+## What it does
 
-- **Challenge Leaderboard (`/api/leaderboard`):** Tracks participant standings and daily scores.
-- **Activity & Nutrition Logging (`/api/log`):** Logs daily workouts and nutrition entries.
-- **Strava OAuth & Sync (`/api/strava/auth`, `/api/strava/callback`, `/api/strava/sync`):** Automatically imports workouts from Strava, with built-in **Simulator Mode** when Strava API credentials are left blank for local testing.
-- **Participant Management (`/api/users`):** Manage challenge participants and profiles.
-- **Nightly AI Scoring Pipeline:** CLI scripts export daily logs as an evaluation prompt and ingest structured JSON scores back into SQLite.
+- **The Board, two ways.** *Track* draws the race on a running track: one lane each, so a gap on the track is a gap in points, with a replay filmed from just behind you. *Season* shows everyone's points day by day; drag to any day to see the standings then and what each person did. Each device remembers which one it showed last.
+- **Points for showing up.** Steps and about 60 activities earn points (`src/lib/activities.ts`), and 5 points make a day count. The rates are on the Points tab, with a calculator.
+- **Automatic sync.** iPhone through Apple Health, Android through Health Connect with the [Show Up Android app](https://github.com/rishiruben/show-up-android), and Strava. A workout that arrives twice counts once.
+- **Competitions and teams.** Any dates, a 4-digit code to join, and optional teams.
+- **Sign-in by personal link.** No passwords. Anyone holding a sign-in link is that person, so treat links like passwords.
 
-## Tech Stack
+## How it fits together
 
-- **Framework:** Next.js 16 + React 19 + TypeScript
-- **Database:** SQLite via Prisma 7 (`@prisma/adapter-better-sqlite3` & `better-sqlite3`)
+Next.js 16 and React 19 on SQLite, through Prisma 7. Points are never stored: `src/lib/scoring.ts` works them out from raw steps and workouts on every read, so a rule change applies to the whole competition at once.
 
-## Quick Start (Local Development)
+| Where | What |
+|---|---|
+| `src/lib/board.ts` | loads one competition and scores it |
+| `src/lib/race.ts` | the standings at any moment, replay timing, chart maths |
+| `src/lib/track.ts`, `runner.ts`, `tags.ts` | the running track on a canvas: camera, runners, name tags |
+| `src/components/Race.tsx` | the time shown and the words; `Track.tsx` and `Season.tsx` only draw it |
+| `src/app/api/ingest/[token]` | where phones send their data |
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
+## Run it locally
 
-2. Create a `.env` file in the project root:
-   ```env
-   DATABASE_URL="file:./dev.db"
-   NEXT_PUBLIC_BASE_URL="http://localhost:3000"
+```bash
+npm ci && npx prisma generate
+export DATABASE_URL=file:./data/qa.db
+mkdir -p data && npx prisma migrate deploy
+npx tsx scripts/seed-demo.ts   # demo people; prints a sign-in link for each
+npm run dev                    # http://localhost:3000, then open one of the links
+```
 
-   # Optional: leave blank to run in Simulator Mode
-   STRAVA_CLIENT_ID=""
-   STRAVA_CLIENT_SECRET=""
-   ```
-
-3. Generate the Prisma client and initialize the SQLite database:
-   ```bash
-   npx prisma generate
-   npx prisma migrate dev --name init
-   ```
-
-4. *(Optional)* Seed sample participants and workouts:
-   ```bash
-   npm run seed
-   ```
-
-5. Start the development server:
-   ```bash
-   npm run dev
-   ```
-   Open [http://localhost:3000](http://localhost:3000).
-
-## Nightly AI Scoring Scripts
-
-- `npm run evaluate-day` — Generates the evaluation prompt for yesterday's logs (or pass a date: `npm run evaluate-day -- 2026-08-15`).
-- `npm run save-scores -- ./temp_scores.json` — Saves evaluated JSON scores into SQLite.
-- `npm run test-loop` — Exercises the AI scoring loop locally.
-
-For full Ubuntu production hosting with PM2, Cloudflare Tunnel, and cron automation, see [DEPLOYMENT.md](./DEPLOYMENT.md).
+Strava sync needs `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` in `.env`; everything else works without them.
 
 ## Production on the home server (sandboxed)
 

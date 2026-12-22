@@ -23,7 +23,7 @@ export default async function TeamsPage() {
 
   const row = (p: PersonRow) => (
     <li key={p.id} className="member-row">
-      <Avatar name={p.name} me={p.id === me.id} />
+      <Avatar name={p.name} index={p.index} me={p.id === me.id} />
       <span className="who">
         <span className="name">
           {p.name}

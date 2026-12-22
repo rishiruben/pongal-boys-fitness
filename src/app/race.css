@@ -1,0 +1,1272 @@
+/*
+ * The race (track, season and the lists under them), today's goal, the show-up grid and the player chart.
+ * One idea runs through all of them: a colour is a person, and the accent is you.
+ */
+
+/* The competition's name keeps its arrow on the same line as its last word. */
+.switcher-title {
+  font-size: clamp(24px, 7vw, 30px);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.top-row {
+  align-items: center;
+}
+
+/* ---------- The race: words above the picture ---------- */
+
+.race {
+  padding-bottom: 24px;
+}
+
+.race-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+}
+
+.race-head h2 {
+  color: var(--ink-2);
+  font-size: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.race-head h2.headline {
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.lead-line {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-height: 41px;
+  margin-top: 4px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.lead-line b {
+  color: var(--accent);
+  font-size: 36px;
+  font-weight: 700;
+  font-stretch: 88%;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.race-sub {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* ---------- Track ---------- */
+
+/* Both pictures run to the edges of the phone. */
+.track,
+.season {
+  position: relative;
+  margin: 4px -20px 0;
+}
+
+/* Shorter on a short phone, so the standings still show under it. */
+.track {
+  height: clamp(320px, 45svh, 376px);
+  overflow: hidden;
+}
+
+.track canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.track-day,
+.track-call {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.track-day {
+  top: 4px;
+  left: 20px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  transition: opacity 200ms ease-out;
+}
+
+/* Waits for the camera to get down behind you. */
+.track[data-replay] .track-day {
+  opacity: 1;
+  transition-delay: 350ms;
+}
+
+.track-call {
+  top: 60px;
+  right: 20px;
+  left: 20px;
+  color: var(--accent);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.track-call[data-lost="true"] {
+  color: var(--ink);
+  font-size: 21px;
+}
+
+/* What the picture shows, and the replay button. */
+.under {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 40px;
+  margin-top: 10px;
+}
+
+.under p {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.under p span {
+  display: block;
+}
+
+.replay {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 650 15px var(--font);
+  cursor: pointer;
+}
+
+.replay::after {
+  position: absolute;
+  inset: -4px 0;
+  content: "";
+}
+
+.replay:active {
+  transform: scale(0.97);
+}
+
+.replay .icon {
+  fill: currentColor;
+}
+
+.replay .stop {
+  width: 10px;
+  height: 10px;
+  margin: 0 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+/* ---------- Season ---------- */
+
+.season svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.season-grid {
+  stroke: var(--line);
+}
+
+.season-scale {
+  fill: var(--ink-3);
+  font-size: 12px;
+}
+
+.season-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 72%, var(--bg));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+}
+
+.season-line.vs {
+  stroke: var(--c);
+  stroke-width: 2.5;
+}
+
+.season-line.you {
+  stroke: var(--c);
+  stroke-width: 4;
+}
+
+/* A hair of the page's colour around your line, so it stays in one piece where others cross it. */
+.season-halo {
+  fill: none;
+  stroke: var(--bg);
+  stroke-linejoin: round;
+  stroke-width: 5.5;
+}
+
+/* The rest of the race, while you look at an earlier day. */
+.season-line.rest {
+  opacity: 0.34;
+  stroke-width: 1.5;
+}
+
+.season-lead {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 45%, var(--bg));
+  stroke-width: 1.25;
+}
+
+.season-dot {
+  fill: var(--c);
+  stroke: var(--bg);
+  stroke-width: 1.25;
+}
+
+.season-cursor {
+  stroke: var(--ink-3);
+  stroke-dasharray: 2 3;
+}
+
+.season-note text {
+  fill: var(--c);
+  font-size: 13px;
+  font-weight: 600;
+  text-anchor: end;
+}
+
+.season-note path {
+  stroke: var(--c);
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+.season-scrub {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.season-day {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 22px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.season-day span {
+  display: block;
+  transform: translateX(-50%);
+}
+
+.season-names {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.season-names li {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.season-names button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 25px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 14px var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.season-names button:disabled {
+  cursor: default;
+}
+
+.season-names span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.season-names b {
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 650;
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+}
+
+.season-names.stacked button {
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 0 6px;
+  height: 44px;
+}
+
+.season-names.stacked b {
+  width: 100%;
+  padding-left: 24px;
+  line-height: 1.15;
+}
+
+.season-names.stacked span {
+  overflow: visible;
+}
+
+.season-names .disc {
+  width: 18px;
+  height: 18px;
+  font-size: 11.5px;
+}
+
+.season-names .vs button {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.season-names .you button,
+.season-names .you b {
+  color: var(--c);
+  font-weight: 700;
+}
+
+/* ---------- Lists under the pictures: rows slide to their place ---------- */
+
+/* A place in the race, in its owner's colour. */
+.disc {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--on-c);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  font-stretch: 88%;
+  line-height: 1;
+}
+
+.disc.none {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--bar);
+}
+
+.race-list {
+  margin-top: 26px;
+}
+
+.race-list h3 {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.slide-rows {
+  --height: 52px;
+  position: relative;
+  /* One pixel short, so the line under the last row is left out. */
+  height: calc(var(--rows) * var(--height) - 1px);
+  margin: 8px -20px 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.slide-rows.tall {
+  --height: 60px;
+  margin-top: 0;
+}
+
+.slide-rows li {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--height);
+  background: var(--bg);
+  transform: translateY(calc(var(--row) * 100%));
+  transition: transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.slide-rows li::after {
+  position: absolute;
+  inset: auto 20px 0;
+  border-bottom: 1px solid var(--line);
+  content: "";
+}
+
+.slide-rows li > * {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 0 20px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.slide-rows a:active {
+  background: var(--sunk);
+}
+
+.slide-rows .is-me {
+  z-index: 1;
+  background: color-mix(in srgb, var(--c) 9%, var(--bg));
+}
+
+.slide-rows .is-me::after {
+  display: none;
+}
+
+.slide-rows .is-me .name,
+.slide-rows .is-me b {
+  color: var(--c);
+}
+
+.slide-rows .name {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.slide-rows .note {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slide-rows .points {
+  min-width: 54px;
+  font-size: 19px;
+  font-weight: 700;
+  font-stretch: 88%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.slide-rows .who {
+  flex: 1;
+}
+
+.slide-rows .who b {
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.slide-rows .who > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slide-rows .who span {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.slide-rows .is-me .kind-tile {
+  background: var(--bg);
+}
+
+.day-bar {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: -17px;
+}
+
+.day-bar h3 {
+  flex: 1;
+}
+
+.day-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.day-bar button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.race-waiting {
+  margin-top: 12px;
+}
+
+/* ---------- Today's goal: one block for each point ---------- */
+
+.today {
+  margin-top: 20px;
+}
+
+.today-head,
+.today-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.today-head {
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.today-head b {
+  font-weight: 650;
+}
+
+.today-head span {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.today-foot {
+  align-items: center;
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.goal-moment {
+  --burst: var(--accent);
+  flex: none;
+}
+
+.goal-bar {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: min(4px, 60px / var(--n));
+  margin-top: 9px;
+}
+
+.goal-bar i {
+  height: 14px;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.goal-bar i:first-child {
+  border-top-left-radius: 7px;
+  border-bottom-left-radius: 7px;
+}
+
+.goal-bar i:last-child {
+  border-top-right-radius: 7px;
+  border-bottom-right-radius: 7px;
+}
+
+.goal-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(var(--part));
+  transform-origin: left center;
+  transition: transform 600ms ease-out;
+  animation: grow-x 260ms ease-out backwards;
+  animation-delay: calc(var(--i) * min(90ms, 900ms / var(--n)) + 300ms);
+}
+
+/* ---------- Player card (Me and everyone else's page) ---------- */
+
+.card.player-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 8px;
+  border-top: 0;
+}
+
+.player-card > * + * {
+  margin-top: 0;
+}
+
+.pc-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pc-head > div {
+  min-width: 0;
+}
+
+.pc-head h1 {
+  overflow: hidden;
+  font-size: 24px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+}
+
+.pc-score {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink-2);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.pc-score p + p {
+  margin-top: 0;
+}
+
+.pc-score b {
+  margin-right: 2px;
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 700;
+  font-stretch: 88%;
+  letter-spacing: -0.01em;
+}
+
+.pc-score p:first-child b {
+  color: var(--c);
+  font-size: clamp(46px, 15vw, 58px);
+  line-height: 1;
+}
+
+.pc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pc-stats dt {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.pc-stats dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.pc-stats dd span {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* A very narrow phone keeps the day and its points on one line and drops the steps. */
+@media (max-width: 350px) {
+  .dc-read span:last-child {
+    display: none;
+  }
+}
+
+/* Points by day. Each column is one whole day, so a day you pick lights up even when it scored nothing. */
+.dc-read {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--ink-2);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.dc-read b {
+  margin-left: auto;
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.dc-plot {
+  position: relative;
+  display: flex;
+  height: 120px;
+  margin: 10px 18px 0 0;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.dc-plot:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.dc-plot i {
+  position: relative;
+  flex: 1;
+  border-radius: 5px;
+}
+
+.dc-plot i.lit {
+  background: var(--sunk);
+}
+
+.dc-plot i::before {
+  content: "";
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  left: 1px;
+  height: calc(var(--h) * 100%);
+  max-width: 14px;
+  margin: 0 auto;
+  border-radius: 3px;
+  background: var(--c);
+  transform-origin: center bottom;
+  transition: background-color 150ms ease-out;
+  animation: grow-y 520ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(var(--i) * 16ms + 200ms);
+}
+
+.dc-plot i.some::before {
+  min-height: 4px;
+  background: color-mix(in srgb, var(--c) 60%, var(--bg));
+}
+
+/* Same marks as the show-up grid: a dot is a missed day, a faint tick is still to come. */
+.dc-plot i.none::before {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+.dc-plot i.later::before {
+  width: 2px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--bar);
+}
+
+.dc-plot i.sel.lit::before {
+  background: var(--ink);
+}
+
+.dc-goal {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--h) * 100%);
+  left: 0;
+  border-top: 1px dashed var(--ink-3);
+  pointer-events: none;
+}
+
+.dc-goal span {
+  position: absolute;
+  top: 0;
+  right: -18px;
+  width: 14px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1;
+  text-align: right;
+  transform: translateY(-50%);
+}
+
+.dc-ends {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 18px 0 0;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+/* ---------- Who showed up ---------- */
+
+.showup {
+  margin: 0 -8px;
+  padding: 4px 0 0;
+  list-style: none;
+}
+
+.showup a {
+  display: grid;
+  /* A short competition keeps slim bars next to the count, and the names get the rest. */
+  grid-template-columns: minmax(64px, 1fr) minmax(0, calc(var(--n) * 18px)) 22px;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.showup a:active {
+  background: var(--sunk);
+}
+
+.su-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.showup b {
+  font-size: 16px;
+  font-weight: 650;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.su-days {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 24px;
+}
+
+.su-days i {
+  flex: 1;
+  border-radius: 2px;
+  transform-origin: center bottom;
+  animation: grow-y 420ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(var(--i) * 14ms + 250ms);
+}
+
+.su-days i.none,
+.su-key .none {
+  height: 5px;
+  border-radius: 0;
+  background: radial-gradient(circle, var(--ink-2) 2px, transparent 2.6px) center / 5px 5px no-repeat;
+}
+
+.su-wait {
+  justify-self: end;
+  color: var(--ink-3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.su-days i.some,
+.su-key .some {
+  height: 10px;
+  background: color-mix(in srgb, var(--c) 65%, var(--bg));
+}
+
+.su-days i.full,
+.su-key .full {
+  height: 24px;
+  background: var(--c);
+}
+
+/* As wide as the bars above: the row less the name, the count and the two gaps. */
+.su-ends {
+  display: flex;
+  justify-content: flex-end;
+  width: min(var(--n) * 18px, 100% - 106px);
+  margin: 4px 32px 0 auto;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.su-ends > :first-child:not(:last-child) {
+  margin-right: auto;
+}
+
+.su-ends b {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.su-key {
+  --c: var(--ink-3);
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.su-key i {
+  width: 5px;
+  margin-bottom: 3px;
+  border-radius: 2px;
+}
+
+.su-key .full {
+  height: 14px;
+}
+
+.su-key .some {
+  height: 7px;
+}
+
+.su-key .some,
+.su-key .none {
+  margin-left: 12px;
+}
+
+.su-key .none {
+  width: 5px;
+}
+
+/* ---------- Players by team ---------- */
+
+.cols-note {
+  margin: -8px 0 18px;
+}
+
+.prow {
+  grid-template-columns: 28px minmax(0, 1fr);
+}
+
+.team-col .avatar {
+  background: var(--tc-soft);
+  color: var(--tc-ink);
+}
+
+.team-col .avatar.me {
+  background: var(--tc);
+  color: var(--on-c);
+}
+
+.pline {
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 0;
+}
+
+.pline b {
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.prow .meter,
+.prow.me .meter {
+  height: 6px;
+  margin: 5px 0 0;
+  border-radius: 3px;
+  background: var(--bar);
+}
+
+.prow.me .meter {
+  background: color-mix(in srgb, var(--ink-3) 30%, var(--sunk));
+}
+
+.prow .meter span {
+  border-radius: 3px;
+  background: var(--tc);
+  opacity: 1;
+  transform-origin: left center;
+  transition: width 600ms ease-out;
+  animation: grow-x 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(var(--i) * 70ms + 350ms);
+}
+
+/* ---------- Feed ---------- */
+
+.feed-group + .feed-group {
+  margin-top: 28px;
+}
+
+.feed-day {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.feed-day + .feed > li:first-child {
+  padding-top: 10px;
+}
+
+.cheer {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 58px;
+  min-height: 36px;
+  padding: 0 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The pill stays small, the tap area doesn't. */
+.cheer::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+.cheer.on .icon {
+  fill: currentColor;
+}
+
+/* ---------- Points calculator ---------- */
+
+.card > .calc-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.calc-kinds button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sunk);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+.calc-kinds button.on {
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+
+.calc-kinds button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.calc-out p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.calc-out p:first-child {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.calc-out b {
+  margin-right: 2px;
+  color: var(--ink);
+  font-size: 46px;
+  font-weight: 700;
+  font-stretch: 88%;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One mark per point, and the marks are the slider's track. The first five are taller because five is what makes a day count. */
+.card > .calc-slide {
+  position: relative;
+  height: 44px;
+  margin-top: 8px;
+}
+
+.calc-marks {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 100%;
+}
+
+.calc-marks i {
+  flex: 1;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--bar);
+  overflow: hidden;
+}
+
+.calc-marks i.goal {
+  height: 24px;
+}
+
+.calc-marks span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(var(--part));
+  transform-origin: left center;
+}
+
+/* Half a thumb wider than the marks at each end, so the thumb's middle always sits at the points it earns. */
+.calc input[type="range"] {
+  --thumb: 28px;
+  position: absolute;
+  inset: 0 calc(var(--thumb) / -2);
+  width: calc(100% + var(--thumb));
+  height: 44px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.calc input[type="range"]::-webkit-slider-runnable-track {
+  height: 44px;
+  background: none;
+}
+
+.calc input[type="range"]::-moz-range-track {
+  height: 44px;
+  background: none;
+}
+
+.calc input[type="range"]::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: 8px;
+  border: 4px solid var(--surface);
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.28);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.calc input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 4px solid var(--surface);
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.28);
+}
+
+.calc input[type="range"]:focus-visible {
+  border-radius: 12px;
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.card > .calc-ends {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.calc-ends span:nth-child(2) {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.card.calc > .sub {
+  margin-top: 8px;
+}
+
+/* Short ticks that fly out of the goal or the heart (src/lib/burst.ts). */
+.burst {
+  position: fixed;
+  z-index: 60;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.burst i {
+  position: absolute;
+  top: 0;
+  left: -1.5px;
+  width: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: 50% 0;
+}
+
+/* ---------- narrow phones: names come first ---------- */
+
+@media (max-width: 350px) {
+  .team-cols.fit .avatar,
+  .rates .kind-tile {
+    display: none;
+  }
+
+  .team-cols.fit .prow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rates {
+    font-size: 14px;
+  }
+
+  .rates th + th,
+  .rates td + td {
+    padding-left: 8px;
+  }
+}

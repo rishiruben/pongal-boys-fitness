@@ -1,11 +1,20 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import { currentUser } from "@/lib/session";
 import BottomNav from "@/components/BottomNav";
 import prisma from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { getMode, PAGE_BG } from "@/lib/appearance";
-import "@fontsource-variable/manrope";
 import "./globals.css";
+import "./race.css";
+
+/** Instrument Sans, with its narrow cut for numbers. */
+const sans = localFont({
+  src: "./fonts/instrument-sans-latin.woff2",
+  weight: "400 700",
+  declarations: [{ prop: "font-stretch", value: "75% 100%" }],
+  variable: "--font-sans",
+});
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
@@ -40,7 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     needsSync = synced === 0 && !me.stravaRefreshToken;
   }
   return (
-    <html lang="en" data-theme={s.theme} data-mode={mode === "auto" ? undefined : mode}>
+    <html lang="en" className={sans.variable} data-theme={s.theme} data-mode={mode === "auto" ? undefined : mode}>
       <body>
         <main className={me ? "app with-nav" : "app"}>{children}</main>
         {me ? <BottomNav needsSync={needsSync} /> : null}

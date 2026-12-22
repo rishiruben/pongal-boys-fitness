@@ -4,6 +4,7 @@
  */
 import prisma from "./db";
 import { getKind } from "./activities";
+import { shortNames } from "./format";
 import { dailySteps, dailyTotals, scoreActivities, streak, sumPoints, type DayTotal } from "./scoring";
 import { getSettings, type ChallengeSettings } from "./settings";
 import { teamStandings, type TeamStanding } from "./teams";
@@ -12,7 +13,11 @@ import { addDays, daysBetween, localDate, weekStart } from "./time";
 export interface PersonRow {
   id: string;
   name: string;
+  /** First name, or a bit more when someone shares it. */
+  short: string;
   emoji: string;
+  /** Order of joining, which picks their avatar colour. */
+  index: number;
   teamId: string | null;
   week: number;
   total: number;
@@ -23,6 +28,8 @@ export interface PersonRow {
   weekDays: number[];
   lastSyncAt: Date | null;
   sources: string[];
+  /** Whether anything has ever arrived for them, so "no data yet" never reads as a zero. */
+  synced: boolean;
   rankWeek: number;
   rankTotal: number;
 }
@@ -117,7 +124,8 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
   const challengeFrom = comp.startDate;
   const challengeTo = comp.endDate;
 
-  const people: PersonRow[] = users.map((u) => {
+  const short = shortNames(users.map((u) => u.name));
+  const people: PersonRow[] = users.map((u, index) => {
     const d = days.get(u.id);
     const syncs = lastSyncs.filter((s) => s.userId === u.id);
     const last = syncs.reduce<Date | null>((m, s) => (s._max.createdAt && (!m || s._max.createdAt > m) ? s._max.createdAt : m), null);
@@ -128,19 +136,22 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
     return {
       id: u.id,
       name: u.name,
+      short: short[index],
       emoji: u.emoji,
+      index,
       teamId: teamOf.get(u.id) ?? null,
       week: sumPoints(d, wkFrom, wkEnd < challengeTo ? wkEnd : challengeTo),
       total: sumPoints(d, challengeFrom, challengeTo),
       today: d?.get(today)?.total ?? 0,
       todaySteps: d?.get(today)?.steps ?? 0,
-      streak: streak(d, today, addDays),
+      streak: streak(d, today < challengeTo ? today : challengeTo, addDays, challengeFrom),
       weekDays: Array.from({ length: 7 }, (_, i) => {
         const date = addDays(wkStart, i);
         return date >= challengeFrom && date <= challengeTo ? d?.get(date)?.total ?? 0 : 0;
       }),
       lastSyncAt: last,
       sources: [...sources],
+      synced: last !== null || sources.size > 0,
       rankWeek: 0,
       rankTotal: 0,
     };
@@ -149,8 +160,9 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
   rankBy(people, "total", "rankTotal");
 
   const names = new Map(users.map((u) => [u.id, u]));
+  // Only workouts that count here: one from before the start would show points nobody got.
   const feed: FeedItem[] = scored
-    .filter((s) => !s.duplicateOf && s.points > 0)
+    .filter((s) => !s.duplicateOf && s.points > 0 && s.activity.localDate >= challengeFrom && s.activity.localDate <= challengeTo)
     .slice(0, opts.feedLimit ?? 40)
     .map((s) => {
       const a = s.activity;
@@ -186,6 +198,6 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
 
 /** One person's sessions (including duplicates, so they can see why something scored 0). */
 export async function personActivities(userId: string, limit = 30) {
-  const rows = await prisma.activity.findMany({ where: { userId }, orderBy: { startTime: "desc" }, take: 200 });
+  const rows = await prisma.activity.findMany({ where: { userId }, orderBy: { startTime: "desc" }, take: Math.max(200, limit) });
   return scoreActivities(rows).slice(0, limit);
 }

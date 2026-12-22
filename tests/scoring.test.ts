@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activityPoints, dailySteps, dailyTotals, scoreActivities, stepPoints, streak, sumPoints, type ActivityInput } from "../src/lib/scoring";
+import { ACTIVE_DAY_POINTS, activityPoints, dailySteps, dailyTotals, foldDuplicates, scoreActivities, stepPoints, stepsToGoal, streak, sumPoints, type ActivityInput } from "../src/lib/scoring";
 import { addDays } from "../src/lib/time";
 import { normalizeActivityType } from "../src/lib/activities";
 
@@ -108,6 +108,8 @@ test("daily totals, sums and streaks", () => {
   // Streak survives until the end of today even before today's workout.
   assert.equal(streak(totals, "2026-12-15", addDays), 2);
   assert.equal(streak(totals, "2026-12-16", addDays), 0);
+  // Days before the competition don't count towards its streak.
+  assert.equal(streak(totals, "2026-12-14", addDays, "2026-12-14"), 1);
 });
 
 test("activity names from every app map to the right kind", () => {
@@ -146,4 +148,29 @@ test("hand-added sessions are never merged with synced ones by clock time", () =
   const r = scoreActivities([synced, manual]);
   assert.equal(r.find((x) => x.activity.id === "m")!.duplicateOf, null);
   assert.equal(r.find((x) => x.activity.id === "s")!.duplicateOf, null);
+});
+
+test("a workout sent by several apps is listed once, with where the copies came from", () => {
+  const scored = scoreActivities([
+    act({ id: "s", source: "strava" }),
+    act({ id: "a", source: "apple" }),
+    act({ id: "later", source: "strava", startTime: new Date("2026-12-14T20:00:00Z") }),
+  ]);
+  const listed = foldDuplicates(scored);
+  assert.deepEqual(listed.map((x) => x.activity.id).sort(), ["later", "s"]);
+  assert.deepEqual(listed.find((x) => x.activity.id === "s")!.copies, ["apple"]);
+  assert.deepEqual(listed.find((x) => x.activity.id === "later")!.copies, []);
+  // Folding only tidies the list. The points stay what they were.
+  assert.equal(listed.reduce((n, x) => n + x.points, 0), scored.reduce((n, x) => n + x.points, 0));
+});
+
+test("the steps we say are missing are exactly enough for the day to count", () => {
+  const counts = (steps: number, activityPoints: number) => Math.round((activityPoints + stepPoints(steps)) * 10) / 10 >= ACTIVE_DAY_POINTS;
+  for (let tenths = 0; tenths <= 60; tenths++) {
+    for (let walked = 0; walked <= 8000; walked += 173) {
+      const more = stepsToGoal(walked, tenths / 10);
+      assert.ok(counts(walked + more, tenths / 10), `${more} more steps after ${walked} with ${tenths / 10} points is not enough`);
+      if (more > 0) assert.ok(!counts(walked + more - 1, tenths / 10), `${more} more steps after ${walked} with ${tenths / 10} points is too many`);
+    }
+  }
 });

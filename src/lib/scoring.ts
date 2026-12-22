@@ -59,6 +59,13 @@ export function stepPoints(steps: number): number {
   return round1(Math.min(steps / STEPS_PER_POINT, STEPS_DAILY_CAP));
 }
 
+/** Steps still needed for a day to reach the daily goal if nothing else is added; 0 once it has. */
+export function stepsToGoal(steps: number, activityPoints: number): number {
+  const need = ACTIVE_DAY_POINTS - activityPoints;
+  // Step points are rounded to 0.1, so the goal is met from half a tenth below it.
+  return need <= 0 ? 0 : Math.max(0, Math.ceil((need - 0.05) * STEPS_PER_POINT) - steps);
+}
+
 /**
  * Score a user's sessions and mark duplicates: one workout that reaches us twice, either via
  * two routes (Strava and Apple Health) or because two apps on the phone both wrote it to Apple
@@ -100,6 +107,17 @@ export function scoreActivities<T extends ActivityInput>(activities: T[]): Score
   }
   for (const s of scored) if (s.duplicateOf) s.points = 0;
   return scored;
+}
+
+/** Each workout once, with the source of every other copy that arrived. */
+export function foldDuplicates<T extends ActivityInput>(scored: ScoredActivity<T>[]): (ScoredActivity<T> & { copies: string[] })[] {
+  const byId = new Map(scored.map((s) => [s.activity.id, { ...s, copies: [] as string[] }]));
+  for (const s of scored) {
+    let kept = s;
+    while (kept.duplicateOf && byId.has(kept.duplicateOf)) kept = byId.get(kept.duplicateOf)!;
+    if (kept !== s) byId.get(kept.activity.id)!.copies.push(s.activity.source);
+  }
+  return [...byId.values()].filter((s) => !s.duplicateOf);
 }
 
 export interface StepInput {
@@ -173,10 +191,10 @@ export function sumPoints(days: Map<string, DayTotal> | undefined, from: string,
   return round1(t);
 }
 
-/** Consecutive active days ending today (or yesterday, so the streak survives until tonight). */
-export function streak(days: Map<string, DayTotal> | undefined, today: string, addDays: (d: string, n: number) => string): number {
+/** Consecutive active days ending today (or yesterday, so the streak survives until tonight), none of them before `since`. */
+export function streak(days: Map<string, DayTotal> | undefined, today: string, addDays: (d: string, n: number) => string, since = ""): number {
   if (!days) return 0;
-  const active = (date: string) => (days.get(date)?.total ?? 0) >= ACTIVE_DAY_POINTS;
+  const active = (date: string) => date >= since && (days.get(date)?.total ?? 0) >= ACTIVE_DAY_POINTS;
   let cursor = active(today) ? today : addDays(today, -1);
   let n = 0;
   while (active(cursor)) {

@@ -10,7 +10,7 @@ import { logSync, upsertActivities, upsertSteps } from "@/lib/ingest";
 import { isValidTimeZone, localDate } from "@/lib/time";
 import { ensureWebhookSubscription } from "@/lib/strava";
 import { isTheme } from "@/lib/themes";
-import { isMode, saveMode } from "@/lib/appearance";
+import { isMode, isRaceView, saveMode, saveRaceView } from "@/lib/appearance";
 import { findOpenByCode, openFirstCompetition, rememberCompetition } from "@/lib/competitions";
 import { isCode } from "@/lib/competition-core";
 
@@ -222,4 +222,9 @@ export async function setMode(mode: string) {
   if (!isMode(mode)) return;
   await saveMode(mode);
   revalidatePath("/", "layout");
+}
+
+/** Remembers whether this device shows the race as a track or as a season. */
+export async function setRaceView(view: string) {
+  if (isRaceView(view)) await saveRaceView(view);
 }

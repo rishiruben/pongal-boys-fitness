@@ -10,6 +10,7 @@ import Icon from "./Icon";
  */
 export default function CompetitionSheet({ name, currentId, children }: { name: string; currentId: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const lastWord = name.lastIndexOf(" ") + 1;
   // Switching re-renders the Board with the new competition; the sheet closes once it has.
   useEffect(() => {
     ref.current?.close();
@@ -18,8 +19,11 @@ export default function CompetitionSheet({ name, currentId, children }: { name: 
     <>
       <h1 className="switcher-title">
         <button type="button" className="switcher" aria-haspopup="dialog" onClick={() => ref.current?.showModal()}>
-          <span>{name}</span>
-          <Icon name="chevron-down" size={22} />
+          {name.slice(0, lastWord)}
+          <span className="nowrap">
+            {name.slice(lastWord)}
+            <Icon name="chevron-down" size={22} />
+          </span>
         </button>
       </h1>
       <dialog

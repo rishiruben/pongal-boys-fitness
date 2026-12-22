@@ -89,8 +89,8 @@ export default async function JoinByCodePage({ params }: { params: Promise<{ cod
         {names.length ? (
           <div className="join-people">
             <span className="stack-avatars" aria-hidden>
-              {members.slice(0, 5).map((m) => (
-                <Avatar key={m.user.id} name={m.user.name} small />
+              {members.slice(0, 5).map((m, i) => (
+                <Avatar key={m.user.id} name={m.user.name} index={i} small />
               ))}
             </span>
             <span className="fine">{names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ")}</span>

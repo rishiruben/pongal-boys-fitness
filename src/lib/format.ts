@@ -21,12 +21,19 @@ export function steps(n: number): string {
   return Math.round(n).toLocaleString("en-US");
 }
 
+/** Two letters for everyone, so Rishi and Raxen don't both read "R". */
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "?";
-  const first = Array.from(parts[0])[0] ?? "";
-  const last = parts.length > 1 ? (Array.from(parts[parts.length - 1])[0] ?? "") : "";
-  return (first + last).toUpperCase();
+  const letters = parts.length > 1 ? [parts[0], parts[parts.length - 1]].map((p) => Array.from(p)[0]) : Array.from(parts[0]).slice(0, 2);
+  return letters.join("").toUpperCase();
+}
+
+/** First names for narrow columns. People who share one become "Sachin K", and keep the full name if that's shared too. */
+export function shortNames(names: string[]): string[] {
+  const words = names.map((n) => n.trim().split(/\s+/));
+  const tries = [words.map((w) => w[0]), words.map((w) => (w.length > 1 ? `${w[0]} ${Array.from(w[w.length - 1])[0]}` : w[0]))];
+  return names.map((name, i) => tries.find((t) => t.filter((x) => x.toLowerCase() === t[i].toLowerCase()).length === 1)?.[i] ?? name);
 }
 
 export function ordinal(n: number): string {
@@ -41,11 +48,24 @@ export function listNames(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-/** "Easy run, 8.94 km in 37 min" or "Strength, 30 min". */
-export function workoutLine(label: string, distanceM: number | null | undefined, durationSec: number): string {
-  const d = km(distanceM);
-  const t = duration(durationSec);
-  return d ? `${label}, ${d} in ${t}` : `${label}, ${t}`;
+/** Hard spaces, so a line never ends between a number and its unit. */
+export const noBreak = (s: string) => s.replaceAll(" ", "\u00a0");
+
+/** "8.94 km in 37 min", or just "30 min" for sports scored by time, where a phone logs a few stray metres. */
+export function workoutAmount(kind: { mode: "distance" | "duration" }, distanceM: number | null | undefined, durationSec: number): string {
+  return noBreak([kind.mode === "distance" ? km(distanceM) : null, duration(durationSec)].filter(Boolean).join(" in "));
+}
+
+/** "Easy run, 8.94 km in 37 min" or "Gym, 30 min". */
+export function workoutLine(label: string, kind: { mode: "distance" | "duration" }, distanceM: number | null | undefined, durationSec: number): string {
+  return `${label}, ${workoutAmount(kind, distanceM, durationSec)}`;
+}
+
+/** What an activity earns: "1 per 3 km", "1 per 240 m" or "7 per hour". */
+export function rateText(k: { mode: "distance" | "duration"; perPoint: number }): string {
+  if (k.mode === "duration") return `${Math.round(60 / k.perPoint)} per hour`;
+  if (k.perPoint === 1) return "1 per km";
+  return k.perPoint < 1 ? `1 per ${Math.round(k.perPoint * 1000)} m` : `1 per ${k.perPoint} km`;
 }
 
 export const SOURCE_LABEL: Record<string, string> = {
@@ -55,3 +75,10 @@ export const SOURCE_LABEL: Record<string, string> = {
   manual: "added by hand",
   phone: "phone",
 };
+
+/** How far one total is from another, in words: "3.2 points behind Arjun". */
+export function gapLine(total: number, other: number, name: string): string {
+  const gap = Math.round((total - other) * 10) / 10;
+  if (gap === 0) return `level with ${name}`;
+  return `${pts(Math.abs(gap))} ${Math.abs(gap) === 1 ? "point" : "points"} ${gap > 0 ? "ahead of" : "behind"} ${name}`;
+}

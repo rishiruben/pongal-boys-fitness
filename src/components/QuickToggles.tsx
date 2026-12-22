@@ -1,20 +1,29 @@
 "use client";
 
-import { useOptimistic } from "react";
+import { useOptimistic, useRef } from "react";
 import { setMode, toggleCheer } from "@/app/actions";
+import { burst, pop } from "@/lib/burst";
+import Icon from "./Icon";
 
-/** Cheer button that flips the moment it's tapped; the server catches up behind it. */
-export function CheerButton({ activityId, cheered }: { activityId: string; cheered: boolean }) {
-  const [on, setOn] = useOptimistic(cheered);
+/** Heart that fills the moment it's tapped; the server catches up behind it. */
+export function CheerButton({ activityId, cheered, count, name }: { activityId: string; cheered: boolean; count: number; name: string }) {
+  const [now, setNow] = useOptimistic({ on: cheered, n: count });
+  const button = useRef<HTMLButtonElement>(null);
   return (
     <form
       action={async () => {
-        setOn(!on);
+        const on = !now.on;
+        setNow({ on, n: now.n + (on ? 1 : -1) });
+        if (on && button.current) {
+          pop(button.current.firstElementChild!);
+          burst(button.current, { count: 8, distance: 12, length: 6 });
+        }
         await toggleCheer(activityId);
       }}
     >
-      <button className={`cheer${on ? " on" : ""}`} aria-pressed={on}>
-        {on ? "Cheered" : "Cheer"}
+      <button ref={button} className={`cheer${now.on ? " on" : ""}`} aria-pressed={now.on} aria-label={`Cheer ${name}`}>
+        <Icon name="heart" size={20} />
+        {now.n > 0 ? <span>{now.n}</span> : null}
       </button>
     </form>
   );

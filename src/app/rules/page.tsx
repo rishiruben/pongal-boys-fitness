@@ -3,13 +3,9 @@ import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
 import { currentUser } from "@/lib/session";
 import { currentMembership } from "@/lib/competitions";
 import { formatDay } from "@/lib/time";
-import { steps } from "@/lib/format";
+import { rateText, steps } from "@/lib/format";
 import Icon, { KindIcon } from "@/components/Icon";
-
-function rate(k: (typeof ACTIVITY_KINDS)[number]) {
-  if (k.mode === "distance") return k.perPoint === 1 ? "1 per km" : `1 per ${k.perPoint} km`;
-  return `1 per ${k.perPoint} min`;
-}
+import PointsCalculator from "@/components/PointsCalculator";
 
 export default async function RulesPage() {
   const me = await currentUser();
@@ -21,18 +17,19 @@ export default async function RulesPage() {
       <header className="page-head">
         <h1>How points work</h1>
       </header>
+      <PointsCalculator />
       <section className="card prose">
         <ul className="facts">
           <li>
             <Icon name="shoe" />
             <span>
-            <strong>Steps:</strong> 1 point per {steps(STEPS_PER_POINT)} steps, up to {STEPS_DAILY_CAP} points a day (about {steps(STEPS_PER_POINT * STEPS_DAILY_CAP)} steps).
+            <strong>Steps:</strong> 1 point per {steps(STEPS_PER_POINT)} steps, up to {STEPS_DAILY_CAP} points a day (about {steps(STEPS_PER_POINT * STEPS_DAILY_CAP)} steps). A run earns points for its steps as well as its distance.
             </span>
           </li>
           <li>
-            <Icon name="stopwatch" />
+            <Icon name="run" />
             <span>
-            <strong>Workouts:</strong> distance sports score by distance, everything else by minutes. Each workout has a cap, so one long session can&apos;t win the week.
+            <strong>Workouts:</strong> distance sports score by distance, everything else by time. Each workout has a cap, so one long session can&apos;t win the week.
             </span>
           </li>
           <li>
@@ -48,10 +45,16 @@ export default async function RulesPage() {
             </span>
           </li>
           <li>
+            <Icon name="calendar" />
+            <span>
+              <strong>Weekly view:</strong> starts again every Monday. Your overall points carry on.
+            </span>
+          </li>
+          <li>
             <Icon name="trophy" />
             <span>
-              <strong>This week:</strong> resets every Monday.{" "}
-              {cur ? `${cur.competition.name} runs ${formatDay(cur.competition.startDate)} to ${formatDay(cur.competition.endDate)}.` : "Each competition counts the days between its start and end."}
+              <strong>Dates:</strong>{" "}
+              {cur ? `${cur.competition.name} runs from ${formatDay(cur.competition.startDate)} to ${formatDay(cur.competition.endDate)}. Only those days count.` : "each competition counts the days between its start and end."}
             </span>
           </li>
         </ul>
@@ -63,7 +66,11 @@ export default async function RulesPage() {
             <tr>
               <th>Activity</th>
               <th>Points</th>
-              <th>Max per workout</th>
+              <th>
+                Max per
+                <br />
+                workout
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -75,14 +82,14 @@ export default async function RulesPage() {
                     {k.label}
                   </span>
                 </td>
-                <td>{rate(k)}</td>
+                <td>{rateText(k)}</td>
                 <td>{k.cap}</td>
               </tr>
             ))}
           </tbody>
         </table>
         <details className="more">
-          <summary>All {rest.length} other activities</summary>
+          <summary>{rest.length} more activities</summary>
           <table className="rates">
             <tbody>
               {rest.map((k) => (
@@ -93,7 +100,7 @@ export default async function RulesPage() {
                     {k.label}
                   </span>
                 </td>
-                  <td>{rate(k)}</td>
+                  <td>{rateText(k)}</td>
                   <td>{k.cap}</td>
                 </tr>
               ))}

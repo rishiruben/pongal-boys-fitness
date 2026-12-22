@@ -7,7 +7,7 @@ import { pts, steps } from "@/lib/format";
  * A number that counts up from 0 when it first appears, then glides from its old value to the
  * new one whenever the Board refreshes. Screen readers get the final value.
  */
-export default function CountUp({ value, kind = "points", duration = 800 }: { value: number; kind?: "points" | "int"; duration?: number }) {
+export default function CountUp({ value, kind = "points", duration = 800 }: { value: number; kind?: "points" | "column" | "int"; duration?: number }) {
   // Count up from 0 only when the app first opens; on later pages (<html data-nav>, set by
   // BottomNav) start at the real number so switching tabs shows it at once.
   const [shown, setShown] = useState(() => (typeof document !== "undefined" && document.documentElement.dataset.nav ? value : 0));
@@ -36,7 +36,8 @@ export default function CountUp({ value, kind = "points", duration = 800 }: { va
       clearTimeout(done);
     };
   }, [value, duration]);
-  const fmt = kind === "int" ? steps : pts;
+  // In a column every number keeps its decimal, so the points line up.
+  const fmt = kind === "int" ? steps : kind === "column" ? (n: number) => n.toFixed(1) : pts;
   return (
     <>
       <span aria-hidden>{fmt(shown)}</span>

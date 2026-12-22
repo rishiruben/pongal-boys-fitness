@@ -44,8 +44,8 @@ export default async function JoinPage({ params, searchParams }: { params: Promi
       {members.length ? (
         <div className="members">
           <span className="stack-avatars" aria-hidden>
-            {members.slice(0, 6).map((m) => (
-              <Avatar key={m.id} name={m.name} />
+            {members.slice(0, 6).map((m, i) => (
+              <Avatar key={m.id} name={m.name} index={i} />
             ))}
           </span>
           <span className="sub">{members.length === 1 ? `${members[0].name} has joined` : `${members.length} people have joined`}</span>

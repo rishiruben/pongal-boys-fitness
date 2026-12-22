@@ -72,6 +72,15 @@ export function formatDay(date: string): string {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 }
 
+/** "Dec 21": a day without its weekday, for the ends of a chart. */
+export const shortDay = (date: string) => formatDay(date).replace(/^\w+, /, "");
+
+/** "Today", "Yesterday" or "Sat, Dec 19", for grouping lists by day. */
+export function relativeDay(date: string, today: string): string {
+  if (date === today) return "Today";
+  return date === addDays(today, -1) ? "Yesterday" : formatDay(date);
+}
+
 export function timeAgo(when: Date, now = new Date()): string {
   const s = Math.max(0, Math.round((now.getTime() - when.getTime()) / 1000));
   if (s < 60) return "just now";

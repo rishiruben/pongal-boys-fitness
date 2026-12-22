@@ -65,7 +65,7 @@ export default async function WelcomePage() {
               const s = SLOTS[i];
               return (
                 <span key={m.id} className="huddle-slot" style={{ left: s.left, top: s.top, width: s.size, height: s.size, fontSize: s.font, "--i": i } as React.CSSProperties}>
-                  <Avatar name={m.name} />
+                  <Avatar name={m.name} index={m.index} />
                 </span>
               );
             })}

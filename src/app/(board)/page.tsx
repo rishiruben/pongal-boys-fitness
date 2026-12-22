@@ -5,24 +5,29 @@ import { loadBoard } from "@/lib/board";
 import { getSettings } from "@/lib/settings";
 import { publicBaseUrl } from "@/lib/strava";
 import { CheerButton } from "@/components/QuickToggles";
-import Leaderboard from "@/components/Leaderboard";
+import Race, { type RaceLane } from "@/components/Race";
+import ShowUpGrid from "@/components/ShowUpGrid";
+import GoalMoment from "@/components/GoalMoment";
+import GoalBar from "@/components/GoalBar";
 import AutoRefresh from "@/components/AutoRefresh";
 import PasteLink from "@/components/PasteLink";
 import ShareButton from "@/components/ShareButton";
-import Avatar from "@/components/Avatar";
 import Icon, { KindIcon } from "@/components/Icon";
-import Ring from "@/components/Ring";
 import Art from "@/components/Art";
-import { TeamColumns, TeamRace } from "@/components/TeamBoard";
-import CountUp from "@/components/CountUp";
+import TeamColumns from "@/components/TeamColumns";
 import CompetitionSheet, { PickButton } from "@/components/CompetitionSheet";
 import { JoinCodeForm } from "@/components/CompeteForms";
 import { canManage, memberCounts, myCompetitions, type MembershipWithCompetition } from "@/lib/competitions";
+import { getKind } from "@/lib/activities";
+import { getRaceView } from "@/lib/appearance";
 import { dayInfo, rangeLabel } from "@/lib/competition-core";
-import { listNames, ordinal, pts, steps, workoutLine } from "@/lib/format";
-import { STEPS_DAILY_CAP, STEPS_PER_POINT } from "@/lib/activities";
-import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
-import { daysBetween, formatDay, timeAgo } from "@/lib/time";
+import { dayDeed, teamDeed } from "@/lib/deeds";
+import { gapLine, listNames, ordinal, pts, steps, workoutLine } from "@/lib/format";
+import { dailyPoints, dateRange, fillParts, rival, sumDays } from "@/lib/race";
+import { ACTIVE_DAY_POINTS, stepsToGoal } from "@/lib/scoring";
+import { teamClass } from "@/lib/teams";
+import { personTone } from "@/lib/tones";
+import { daysBetween, formatDay, relativeDay } from "@/lib/time";
 import { openCompetition } from "../compete-actions";
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -32,9 +37,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
 
   const { list, today, current: cur } = await myCompetitions(me);
   if (!cur) return <NoCompetition name={me.name} />;
-  const [b, counts] = await Promise.all([
-    loadBoard({ competition: cur.competition, viewerTz: me.timezone, feedLimit: 15 }),
+  const [b, counts, view] = await Promise.all([
+    loadBoard({ competition: cur.competition, viewerTz: me.timezone, feedLimit: Infinity }),
     memberCounts(list.map((m) => m.competition.id)),
+    getRaceView(),
   ]);
   const mine = b.people.find((p) => p.id === me.id)!;
   const h = await headers();
@@ -42,27 +48,85 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const comp = b.competition;
   const inviteUrl = `${publicBaseUrl(origin)}/join/${b.settings.joinCode}?c=${comp.code}`;
   const notSynced = mine.sources.filter((s) => s !== "manual").length === 0;
-  const stepPts = Math.min(mine.todaySteps / STEPS_PER_POINT, STEPS_DAILY_CAP);
-  const daysLeft = daysBetween(b.today, comp.endDate);
   const hasTeams = comp.teamsOn && b.teams.length > 0;
   const isAdmin = await canManage(comp, me.id);
-  const raceStatus =
-    b.phase === "upcoming"
-      ? `Starts ${formatDay(comp.startDate)}`
-      : b.phase === "finished"
-        ? "Final standings"
-        : daysLeft === 0
-          ? "Last day"
-          : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} to go`;
+  const upcoming = b.phase === "upcoming";
+  const finished = b.phase === "finished";
+  const startsIn = daysBetween(b.today, comp.startDate);
+  const winners = hasTeams
+    ? b.teams.filter((t) => t.rank === 1 && t.total > 0).map((t) => t.name)
+    : b.people
+        .filter((p) => p.rankTotal === 1 && p.total > 0)
+        .sort((x, y) => Number(y.id === me.id) - Number(x.id === me.id))
+        .map((p) => (p.id === me.id ? "You" : p.name));
+  const headline = upcoming ? `Starts ${startsIn === 1 ? "tomorrow" : `in ${startsIn} days`}` : !finished ? undefined : winners.length ? `${listNames(winners)} won` : "Finished";
+  const near = rival(b.people, me.id);
+  const place = b.phase === "live" && mine.total > 0 && near ? `You're ${ordinal(mine.rankTotal)} overall, ${gapLine(mine.total, near.total, near.short)}.` : "";
+  const toGo = stepsToGoal(mine.todaySteps, b.days.get(me.id)?.get(b.today)?.activityPoints ?? 0);
 
-  const byWeek = [...b.people].sort((x, y) => y.week - x.week);
-  const myIndex = byWeek.findIndex((p) => p.id === me.id);
-  const ahead = myIndex > 0 ? byWeek[myIndex - 1] : null;
-  const behind = myIndex === 0 && byWeek.length > 1 ? byWeek[1] : null;
-  let race = "";
-  if (mine.week > 0 && ahead) race = `You're ${ordinal(mine.rankWeek)} this week, ${pts(ahead.week - mine.week)} points behind ${ahead.name}.`;
-  else if (mine.week > 0 && behind) race = `You lead this week by ${pts(mine.week - behind.week)} points.`;
-  else if (mine.week > 0) race = `You have ${pts(mine.week)} points this week.`;
+  // The race and the grid read the same daily totals the scores are summed from.
+  const dates = dateRange(comp.startDate, comp.endDate);
+  const raced = dates.slice(0, b.dayNumber);
+  const daily = new Map(b.people.map((p) => [p.id, dailyPoints(b.days.get(p.id), raced, comp.endDate)]));
+  const workouts = Map.groupBy(b.feed, (f) => `${f.userId} ${f.localDate}`);
+  const deeds = (id: string) => raced.map((d) => dayDeed(workouts.get(`${id} ${d}`) ?? [], b.days.get(id)?.get(d)?.steps ?? 0));
+  const lanes: RaceLane[] = hasTeams
+    ? b.teams.map((t) => ({
+        id: t.id,
+        name: t.name,
+        short: t.name,
+        tone: teamClass(t.color),
+        me: t.id === mine.teamId,
+        daily: sumDays(t.members.map((m) => daily.get(m.id)!), raced.length),
+        deeds: raced.map((_, i) => teamDeed(t.members.map((m) => ({ name: m.id === me.id ? "You" : m.short, points: daily.get(m.id)![i] })))),
+        waiting: false,
+      }))
+    : [...b.people]
+        .sort((x, y) => x.rankTotal - y.rankTotal || x.name.localeCompare(y.name))
+        .map((p) => ({
+          id: p.id,
+          name: p.id === me.id ? "You" : p.name,
+          short: p.id === me.id ? "You" : p.short,
+          tone: personTone(p.index, p.id === me.id),
+          me: p.id === me.id,
+          href: p.id === me.id ? "/me" : `/people/${p.id}`,
+          daily: daily.get(p.id)!,
+          deeds: deeds(p.id),
+          waiting: !p.synced,
+        }));
+  // A workout worth four ordinary days bends the season chart, so it gets a note there.
+  const best = b.feed.reduce<(typeof b.feed)[number] | undefined>((top, f) => (f.points > (top?.points ?? 20) ? f : top), undefined);
+  const hero = b.people.find((p) => p.id === best?.userId);
+  const big = best &&
+    hero && {
+      lane: hasTeams ? (hero.teamId ?? "") : hero.id,
+      day: raced.indexOf(best.localDate),
+      // The whole day in that sport, so it agrees with the list under the chart.
+      text: `${hero.id === me.id ? "You" : hero.short}: ${dayDeed(workouts.get(`${hero.id} ${best.localDate}`)!.filter((f) => f.kindKey === best.kindKey), 0).text}`,
+    };
+
+  const gridDates = raced.slice(-42);
+  const teamTones = new Map(b.teams.map((t) => [t.id, teamClass(t.color)]));
+  const tones = new Map(b.people.map((p) => [p.id, (hasTeams && p.teamId && teamTones.get(p.teamId)) || personTone(p.index, p.id === me.id)]));
+  const grid = b.people
+    .map((p) => ({
+      id: p.id,
+      name: p.short,
+      href: p.id === me.id ? "/me" : `/people/${p.id}`,
+      me: p.id === me.id,
+      tone: tones.get(p.id)!,
+      points: gridDates.map((d) => b.days.get(p.id)?.get(d)?.total ?? 0),
+      counted: dates.filter((d) => (b.days.get(p.id)?.get(d)?.total ?? 0) >= ACTIVE_DAY_POINTS).length,
+      total: p.total,
+      synced: p.synced,
+    }))
+    .sort((x, y) => y.counted - x.counted || y.total - x.total || x.name.localeCompare(y.name));
+
+  const showed = dates.map((d) => (b.days.get(me.id)?.get(d)?.total ?? 0) >= ACTIVE_DAY_POINTS);
+  const showedCount = showed.filter(Boolean).length;
+  const loose = b.people.filter((p) => !p.teamId);
+  const feed = b.feed.slice(0, 15);
+  const feedDays = [...new Set(feed.map((f) => f.localDate))].sort().reverse();
 
   return (
     <div className="reveal">
@@ -79,18 +143,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             </Link>
           ) : null}
         </div>
-        <p className="sub">
-          {b.phase === "live"
-            ? `Day ${b.dayNumber} of ${b.totalDays}${daysLeft === 0 ? ", the last day" : ""}`
-            : b.phase === "upcoming"
-              ? `Starts ${formatDay(comp.startDate)}`
-              : `Finished ${formatDay(comp.endDate)}`}
-        </p>
-        {b.phase === "live" ? (
-          <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={b.totalDays} aria-valuenow={b.dayNumber} aria-label="Competition progress">
-            <span style={{ width: `${(b.dayNumber / b.totalDays) * 100}%` }} />
-          </div>
-        ) : null}
       </header>
 
       {notSynced ? (
@@ -103,7 +155,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </Link>
       ) : null}
 
-      {hasTeams && !mine.teamId ? (
+      {hasTeams && !mine.teamId && !finished ? (
         <Link href="/team" className="card nudge">
           <span>
             <strong>Pick your team</strong>
@@ -113,7 +165,100 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </Link>
       ) : null}
 
-      {comp.teamsOn && !hasTeams && isAdmin ? (
+      <Race
+        // A new race when someone joins it, so everyone gets a lane.
+        key={`${comp.id} ${lanes.filter((l) => !l.waiting).map((l) => l.id).sort()}`}
+        id={comp.id}
+        title={hasTeams ? "Team race" : "The race"}
+        lanes={lanes}
+        dates={dates}
+        raced={raced.length}
+        live={b.phase === "live"}
+        headline={headline}
+        status={upcoming ? `Points count from ${formatDay(comp.startDate)}` : undefined}
+        view={view}
+        goal={{ done: mine.today >= ACTIVE_DAY_POINTS, day: b.today, left: !hasTeams && toGo > 0 ? `${steps(toGo)} more ${toGo === 1 ? "step" : "steps"} to reach ${ACTIVE_DAY_POINTS} points` : undefined }}
+        big={big}
+        today={
+          finished ? (
+            <section className="today">
+              <p className="today-head">
+                <b>{mine.total > 0 ? `You showed up on ${showedCount} of ${dates.length} days` : "You didn't score this time"}</b>
+                {mine.total > 0 ? <span>{pts(mine.total)} points</span> : null}
+              </p>
+              <GoalBar parts={showed.map(Number)} label={`${showedCount} of ${dates.length} days with ${ACTIVE_DAY_POINTS} or more points`} />
+            </section>
+          ) : (
+            <section className="today">
+              <div className="today-head">
+                <b>{upcoming ? "Today is practice" : toGo > 0 ? `${steps(toGo)} ${toGo === 1 ? "step" : "steps"} to go today` : "You showed up today"}</b>
+                <GoalMoment done={mine.today >= ACTIVE_DAY_POINTS} day={b.today}>
+                  <span>{mine.today < ACTIVE_DAY_POINTS ? `${pts(mine.today)} of ${ACTIVE_DAY_POINTS} points` : `${pts(mine.today)} points`}</span>
+                </GoalMoment>
+              </div>
+              <GoalBar parts={fillParts(mine.today, ACTIVE_DAY_POINTS)} label={`${pts(mine.today)} of ${ACTIVE_DAY_POINTS} points today`} />
+              <p className="today-foot">
+                <span>{`${upcoming ? "Points don't count yet. " : ""}${steps(mine.todaySteps)} steps so far`}</span>
+                {mine.streak > 0 ? (
+                  <span className="streak">
+                    <Icon name="flame" size={16} />
+                    {mine.streak}-day streak
+                  </span>
+                ) : null}
+              </p>
+              {hasTeams && place ? <p className="today-foot">{place}</p> : null}
+            </section>
+          )
+        }
+      />
+
+      {hasTeams ? <TeamColumns teams={b.teams} meId={me.id} started={!upcoming} /> : null}
+      {hasTeams && loose.length ? <p className="fine cols-note">{`Not on a team yet: ${listNames(loose.map((p) => `${p.id === me.id ? "you" : p.short}${upcoming ? "" : ` (${pts(p.total)})`}`))}.`}</p> : null}
+
+      {upcoming ? null : <ShowUpGrid rows={grid} dates={gridDates} live={b.phase === "live"} goal={ACTIVE_DAY_POINTS} />}
+
+      <section className="card">
+        <h2>Latest workouts</h2>
+        {feed.length === 0 ? (
+          <div className="empty-state">
+            <Icon name="activity" size={28} />
+            <p className="empty">{upcoming ? `Workouts from ${formatDay(comp.startDate)} on show up here.` : finished ? "Nobody logged a workout." : "No workouts yet. Synced and hand-added workouts show up here."}</p>
+          </div>
+        ) : (
+          feedDays.map((date) => (
+            <div key={date} className="feed-group">
+              <h3 className="feed-day">{relativeDay(date, b.today)}</h3>
+              <ul className="feed">
+                {feed
+                  .filter((f) => f.localDate === date)
+                  .map((f) => {
+                    const cheered = f.cheers.some((c) => c.fromUserId === me.id);
+                    const own = f.userId === me.id;
+                    const label = f.title && f.title !== f.kindLabel ? f.title : f.kindLabel;
+                    return (
+                      <li key={f.id} className={tones.get(f.userId)}>
+                        <KindIcon kind={f.kindKey} />
+                        <div className="feed-body">
+                          <p className="feed-title">
+                            <strong>{own ? "You" : f.userName}</strong>
+                          </p>
+                          <p>{workoutLine(label, getKind(f.kindKey), f.distanceM, f.durationSec)}</p>
+                          {own && f.cheers.length ? <p className="cheers">Cheered by {listNames(f.cheers.map((c) => c.name))}</p> : null}
+                        </div>
+                        <div className="feed-side">
+                          <span className="pts">+{pts(f.points)}</span>
+                          {own ? null : <CheerButton activityId={f.id} cheered={cheered} count={f.cheers.length} name={f.userName} />}
+                        </div>
+                      </li>
+                    );
+                  })}
+              </ul>
+            </div>
+          ))
+        )}
+      </section>
+
+      {comp.teamsOn && !hasTeams && isAdmin && !finished ? (
         <Link href="/teams" className="card nudge">
           <span>
             <strong>Split into teams</strong>
@@ -123,126 +268,25 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </Link>
       ) : null}
 
-      {hasTeams ? (
-        <>
-          <TeamRace teams={b.teams} status={raceStatus} />
-          <TeamColumns teams={b.teams} meId={me.id} />
-        </>
-      ) : null}
-
-      <section className="card today">
-        <div className="today-main">
-          <Ring value={mine.today} max={ACTIVE_DAY_POINTS} size={124} stroke={8} label={`${pts(mine.today)} of ${ACTIVE_DAY_POINTS} points today`}>
-            <span className="ring-num">
-              <CountUp value={mine.today} />
-            </span>
-            <span className="ring-unit">{mine.today === 1 ? "point" : "points"}</span>
-          </Ring>
-          <div className="today-side">
-            <p className="today-label">Today</p>
-            <p className="today-goal">
-              {mine.today >= ACTIVE_DAY_POINTS ? "Streak day done." : `${pts(ACTIVE_DAY_POINTS - mine.today)} more ${ACTIVE_DAY_POINTS - mine.today === 1 ? "point" : "points"} for a streak day.`}
-            </p>
-            {race ? <p className="race">{race}</p> : null}
+      {finished ? (
+        <section className="card row-card">
+          <div>
+            <h2>Start the next one</h2>
+            <p className="sub">Pick the dates, then send everyone the new code.</p>
           </div>
-        </div>
-        <ul className="stat-tiles">
-          <li>
-            <span className="stat-icon">
-              <Icon name="shoe" size={18} />
-            </span>
-            <span className="stat-val">
-              <CountUp value={mine.todaySteps} kind="int" />
-            </span>
-            <span className="stat-label">steps</span>
-            <span className="mini-bar" aria-hidden>
-              <span style={{ width: `${(stepPts / STEPS_DAILY_CAP) * 100}%` }} />
-            </span>
-          </li>
-          <li>
-            <span className="stat-icon">
-              <Icon name="target" size={18} />
-            </span>
-            <span className="stat-val">{stepPts >= STEPS_DAILY_CAP ? "Maxed" : steps(STEPS_PER_POINT - (mine.todaySteps % STEPS_PER_POINT))}</span>
-            <span className="stat-label">{stepPts >= STEPS_DAILY_CAP ? "step points" : "steps to next point"}</span>
-          </li>
-          <li>
-            <span className="stat-icon">
-              <Icon name="flame" size={18} />
-            </span>
-            <span className="stat-val">
-              <CountUp value={mine.streak} kind="int" duration={900} />
-            </span>
-            <span className="stat-label">{mine.streak === 1 ? "day streak" : "days streak"}</span>
-          </li>
-        </ul>
-      </section>
-
-      {hasTeams ? null : (
-        <Leaderboard
-          meId={me.id}
-          rows={b.people.map((p) => ({
-            id: p.id,
-            name: p.name,
-            week: p.week,
-            total: p.total,
-            today: p.today,
-            streak: p.streak,
-            rankWeek: p.rankWeek,
-            rankTotal: p.rankTotal,
-            synced: Boolean(p.lastSyncAt) || p.sources.length > 0,
-          }))}
-        />
+          <Link href="/compete/new" className="btn primary small">
+            Start
+          </Link>
+        </section>
+      ) : (
+        <section className="card row-card">
+          <div>
+            <h2>Invite friends</h2>
+            <p className="sub">The link adds them to {comp.name}. If they already have the app, the code is {comp.code}.</p>
+          </div>
+          <ShareButton url={inviteUrl} text={`Join ${comp.name} on Show Up. The code is ${comp.code}.`} label="Share link" />
+        </section>
       )}
-
-      <section className="card">
-        <h2>Latest workouts</h2>
-        {b.feed.length === 0 ? (
-          <div className="empty-state">
-            <Icon name="activity" size={28} />
-            <p className="empty">No workouts yet. Synced and hand-added workouts show up here.</p>
-          </div>
-        ) : (
-          <ul className="feed">
-            {b.feed.map((f) => {
-              const cheered = f.cheers.some((c) => c.fromUserId === me.id);
-              const own = f.userId === me.id;
-              const label = f.title && f.title !== f.kindLabel ? f.title : f.kindLabel;
-              const when = f.localDate === b.today ? (f.source === "manual" ? "Today" : timeAgo(f.startTime)) : formatDay(f.localDate);
-              return (
-                <li key={f.id}>
-                  <span className="feed-lead">
-                    <KindIcon kind={f.kindKey} />
-                    <Avatar name={f.userName} me={own} small />
-                  </span>
-                  <div className="feed-body">
-                    <p className="feed-title">
-                      <strong>{own ? "You" : f.userName}</strong>
-                      <span className="when">{when}</span>
-                    </p>
-                    <p>{workoutLine(label, f.distanceM, f.durationSec)}</p>
-                    {f.cheers.length ? <p className="cheers">Cheered by {listNames(f.cheers.map((c) => (c.fromUserId === me.id ? "you" : c.name)))}</p> : null}
-                  </div>
-                  <div className="feed-side">
-                    <span className="pts">+{pts(f.points)}</span>
-                    {own ? null : (
-                      <CheerButton activityId={f.id} cheered={cheered} />
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section className="card row-card">
-        <div>
-          <h2>Invite friends</h2>
-          <p className="sub">The link adds them to {comp.name}. Already in the app? Code {comp.code}.</p>
-        </div>
-        <ShareButton url={inviteUrl} text={`Join ${comp.name} on Show Up. The code is ${comp.code}.`} label="Share link" />
-      </section>
     </div>
   );
 }

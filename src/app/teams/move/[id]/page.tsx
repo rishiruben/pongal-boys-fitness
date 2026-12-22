@@ -23,7 +23,7 @@ export default async function MovePage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <header className="page-head with-avatar">
-        <Avatar name={p.name} large />
+        <Avatar name={p.name} index={p.index} large />
         <div>
           <Link href="/teams" className="link-btn">
             Back to teams

@@ -63,6 +63,18 @@ function useMotionOnce() {
   }, []);
 }
 
+function Face({ tab, badge }: { tab: (typeof TABS)[number]; badge: boolean }) {
+  return (
+    <>
+      <span className="nav-icon" aria-hidden>
+        <svg viewBox="0 0 24 24">{ICONS[tab.icon]}</svg>
+        {badge && tab.href === "/sync" ? <span className="nav-badge" /> : null}
+      </span>
+      <span>{tab.label}</span>
+    </>
+  );
+}
+
 export default function BottomNav({ needsSync }: { needsSync: boolean }) {
   const path = usePathname();
   useMotionOnce();
@@ -80,11 +92,11 @@ export default function BottomNav({ needsSync }: { needsSync: boolean }) {
     setTapped(href);
   }, []);
   useSwipeTabs(TAB_HREFS, path, onSwipe);
+  const at = TABS.findIndex((t) => isTab(t.href, shown));
   return (
     <nav className="bottom-nav" aria-label="Main">
       {TABS.map((t) => {
         const current = isTab(t.href, path);
-        const active = isTab(t.href, shown);
         return (
           <Link
             key={t.href}
@@ -93,17 +105,22 @@ export default function BottomNav({ needsSync }: { needsSync: boolean }) {
             onClick={(e) => {
               if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) setTapped(t.href);
             }}
-            className={active ? "active" : undefined}
             aria-current={current ? "page" : undefined}
           >
-            <span className="nav-icon" aria-hidden>
-              <svg viewBox="0 0 24 24">{ICONS[t.icon]}</svg>
-              {t.href === "/sync" && needsSync ? <span className="nav-badge" /> : null}
-            </span>
-            <span>{t.label}</span>
+            <Face tab={t} badge={needsSync} />
           </Link>
         );
       })}
+      {/* The same tabs again in the highlight's colours, clipped to one tab. Sliding the clip recolours the icons as it passes. */}
+      {at < 0 ? null : (
+        <div className="nav-lit" aria-hidden style={{ "--at": at } as React.CSSProperties}>
+          {TABS.map((t) => (
+            <span key={t.href}>
+              <Face tab={t} badge={needsSync} />
+            </span>
+          ))}
+        </div>
+      )}
     </nav>
   );
 }

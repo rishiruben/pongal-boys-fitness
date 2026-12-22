@@ -31,7 +31,7 @@ export default async function PickTeamPage() {
       avatars: (
         <span className="stack-avatars">
           {t.members.slice(0, 5).map((m) => (
-            <Avatar key={m.id} name={m.name} small />
+            <Avatar key={m.id} name={m.name} index={m.index} small />
           ))}
         </span>
       ),

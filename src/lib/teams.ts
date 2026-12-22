@@ -22,7 +22,7 @@ export function isTeamColor(v: unknown): v is TeamColor {
   return TEAM_COLORS.some((c) => c.key === v);
 }
 
-/** CSS class that sets --tc, --tc-ink, --tc-soft, --tc-hi, --tc-on and --tc-deep (see globals.css). */
+/** CSS class that sets --tc, --tc-ink, --tc-soft and --tc-deep (see globals.css). */
 export function teamClass(color: string): string {
   return `tc-${isTeamColor(color) ? color : "slate"}`;
 }
