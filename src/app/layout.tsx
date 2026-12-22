@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import localFont from "next/font/local";
 import { currentUser } from "@/lib/session";
 import BottomNav from "@/components/BottomNav";
+import AppBridge from "@/components/AppBridge";
 import prisma from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { getMode, PAGE_BG } from "@/lib/appearance";
+import { appVersion } from "@/lib/android-app";
 import "./globals.css";
 import "./race.css";
 
@@ -48,11 +51,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     const synced = await prisma.syncEvent.count({ where: { userId: me.id, ok: true, source: { not: "manual" } } });
     needsSync = synced === 0 && !me.stravaRefreshToken;
   }
+  const inApp = appVersion((await headers()).get("user-agent")) !== null;
   return (
     <html lang="en" className={sans.variable} data-theme={s.theme} data-mode={mode === "auto" ? undefined : mode}>
       <body>
         <main className={me ? "app with-nav" : "app"}>{children}</main>
         {me ? <BottomNav needsSync={needsSync} /> : null}
+        {inApp ? <AppBridge signedIn={Boolean(me)} /> : null}
       </body>
     </html>
   );

@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/lib/session";
 import { authorizeUrl, stravaCreds } from "@/lib/strava";
+import { stravaState } from "@/lib/strava-state";
+import { appVersion } from "@/lib/android-app";
 
 export async function GET(req: NextRequest) {
   const user = await currentUser();
@@ -8,5 +10,6 @@ export async function GET(req: NextRequest) {
   if (!user) return back("/");
   const creds = await stravaCreds();
   if (!creds) return back("/sync?strava=not-configured");
-  return NextResponse.redirect(authorizeUrl(req.nextUrl.origin, user.id, creds.clientId));
+  const state = stravaState(user.loginToken, appVersion(req.headers.get("user-agent")) !== null);
+  return NextResponse.redirect(authorizeUrl(req.nextUrl.origin, state, creds.clientId));
 }

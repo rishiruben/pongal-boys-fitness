@@ -36,7 +36,7 @@ export default async function WelcomePage() {
   else sticker = { big: `In ${ordinal(team.rank)}`, small: `${pts(team.behind)} behind` };
 
   return (
-    <div className={`welcome-team ${teamClass(team.color)}`}>
+    <div className={`welcome-team ${teamClass(team.color)}`} data-bars>
       <svg className="welcome-rings" viewBox="0 0 720 720" aria-hidden>
         <circle cx="360" cy="360" r="110" fill="none" stroke="rgb(255 255 255 / 0.10)" strokeWidth="1.5" />
         <circle cx="360" cy="360" r="190" fill="none" stroke="rgb(255 255 255 / 0.08)" strokeWidth="1.5" />

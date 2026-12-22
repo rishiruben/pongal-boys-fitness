@@ -28,6 +28,7 @@ import { ACTIVE_DAY_POINTS, stepsToGoal } from "@/lib/scoring";
 import { teamClass } from "@/lib/teams";
 import { personTone } from "@/lib/tones";
 import { daysBetween, formatDay, relativeDay } from "@/lib/time";
+import { appVersion, phoneFrom } from "@/lib/android-app";
 import { openCompetition } from "../compete-actions";
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -48,6 +49,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const comp = b.competition;
   const inviteUrl = `${publicBaseUrl(origin)}/join/${b.settings.joinCode}?c=${comp.code}`;
   const notSynced = mine.sources.filter((s) => s !== "manual").length === 0;
+  const ua = h.get("user-agent");
+  const wantsApp = phoneFrom(ua) === "android" && !appVersion(ua);
   const hasTeams = comp.teamsOn && b.teams.length > 0;
   const isAdmin = await canManage(comp, me.id);
   const upcoming = b.phase === "upcoming";
@@ -148,8 +151,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       {notSynced ? (
         <Link href="/sync" className="card nudge">
           <span>
-            <strong>Connect your phone</strong>
-            <span className="sub">Steps and workouts then count without typing anything.</span>
+            <strong>{wantsApp ? "Get the Show Up app" : "Connect your phone"}</strong>
+            <span className="sub">{wantsApp ? "It replaces this page and sends your steps and workouts by itself." : "Steps and workouts then count without typing anything."}</span>
           </span>
           <span className="btn primary small">Set up</span>
         </Link>

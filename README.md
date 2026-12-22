@@ -6,7 +6,8 @@ A self-hosted fitness competition for a group of friends. Steps and workouts syn
 
 - **The Board, two ways.** *Track* draws the race on a running track: one lane each, so a gap on the track is a gap in points, with a replay filmed from just behind you. *Season* shows everyone's points day by day; drag to any day to see the standings then and what each person did. Each device remembers which one it showed last.
 - **Points for showing up.** Steps and about 60 activities earn points (`src/lib/activities.ts`), and 5 points make a day count. The rates are on the Points tab, with a calculator.
-- **Automatic sync.** iPhone through Apple Health, Android through Health Connect with the [Show Up Android app](https://github.com/rishiruben/show-up-android), and Strava. A workout that arrives twice counts once.
+- **Automatic sync.** iPhone through Apple Health, Android through Health Connect, and Strava. A workout that arrives twice counts once.
+- **One app on Android.** The [Show Up Android app](https://github.com/rishiruben/show-up-android) shows this same site and syncs Health Connect by itself. On iPhone, Show Up stays a web page you add to the home screen.
 - **Competitions and teams.** Any dates, a 4-digit code to join, and optional teams.
 - **Sign-in by personal link.** No passwords. Anyone holding a sign-in link is that person, so treat links like passwords.
 
@@ -21,6 +22,7 @@ Next.js 16 and React 19 on SQLite, through Prisma 7. Points are never stored: `s
 | `src/lib/track.ts`, `runner.ts`, `tags.ts` | the running track on a canvas: camera, runners, name tags |
 | `src/components/Race.tsx` | the time shown and the words; `Track.tsx` and `Season.tsx` only draw it |
 | `src/app/api/ingest/[token]` | where phones send their data |
+| `src/app/api/app`, `src/lib/app-bridge.ts` | what the Android app asks when someone signs in, and how pages talk to it |
 
 ## Run it locally
 

@@ -826,6 +826,34 @@ details.more > summary {
   gap: 8px;
 }
 
+.sync-text {
+  display: block;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* Things this phone still needs, one button each */
+.todo {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--sunk);
+  list-style: none;
+}
+
+.todo li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.todo .sub {
+  display: block;
+  margin-top: 2px;
+}
+
 .log {
   display: grid;
   gap: 6px;

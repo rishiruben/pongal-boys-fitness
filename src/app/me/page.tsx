@@ -194,7 +194,7 @@ export default async function MePage() {
             <CopyButton text={signInUrl} label="Copy" className="btn small" />
           </div>
           <p className="fine">
-            On iPhone, the home-screen app signs in separately from Safari. If it shows the sign-in page, paste this link there.
+            The iPhone home-screen app and the Android app sign in separately from the browser. If either one shows the sign-in page, paste this link there.
           </p>
         </details>
       </section>

@@ -10,10 +10,9 @@ import CopyButton from "@/components/CopyButton";
 import AutoRefresh from "@/components/AutoRefresh";
 import Icon from "@/components/Icon";
 import Art from "@/components/Art";
+import PhoneSync from "@/components/PhoneSync";
+import { ANDROID_APK, ANDROID_APP_VERSION, ANDROID_REPO, appVersion, isOlder, openInAppHref, phoneFrom } from "@/lib/android-app";
 import { disconnectStrava, rotateSyncLink } from "../actions";
-
-const ANDROID_REPO = "https://github.com/rishiruben/show-up-android";
-const ANDROID_APK = `${ANDROID_REPO}/releases/latest/download/show-up.apk`;
 
 const STRAVA_MSG: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "Strava is connected. New workouts will appear within a minute of uploading." },
@@ -33,8 +32,10 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const base = publicBaseUrl(origin);
   const syncUrl = `${base}/api/ingest/${me.syncToken}`;
-  const ua = h.get("user-agent") ?? "";
-  const platform: "ios" | "android" | "other" = /iPhone|iPad|iPod/i.test(ua) ? "ios" : /Android/i.test(ua) ? "android" : "other";
+  const ua = h.get("user-agent");
+  const platform = phoneFrom(ua);
+  /** Set when this page is open inside the Android app, which syncs by itself. */
+  const app = appVersion(ua);
   const events = await prisma.syncEvent.findMany({ where: { userId: me.id }, orderBy: { createdAt: "desc" }, take: 6 });
   const lastBySource = await prisma.syncEvent.groupBy({ by: ["source"], where: { userId: me.id, ok: true }, _max: { createdAt: true } });
   const stravaOn = Boolean(me.stravaRefreshToken);
@@ -173,16 +174,16 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         <span className="brand-tile">
           <Icon name="brand-android" size={20} />
         </span>
-        <h2>Android steps and workouts</h2>
+        <h2>Show Up for Android</h2>
         {live.some((l) => l.source === "android") ? <span className="pill ok">Working</span> : null}
       </summary>
       <p className="sub">
-        The Show Up app sends your steps and workouts here about every 30 minutes. It reads Health Connect, where Samsung Health, Fitbit, Google Fit, Garmin and most
-        watches save their data. Setup takes about two minutes, once.
+        One app does it all: it shows this same Show Up, and sends your steps and workouts about every 30 minutes. It reads Health Connect, where Samsung Health, Fitbit, Google
+        Fit, Garmin and most watches save their data.
       </p>
       <ol className="steps">
         <li>
-          <span className="step-title">Install Show Up for Android</span>
+          <span className="step-title">Install Show Up</span>
           <span className="step-body">
             Open the downloaded file. If Android blocks it, tap <em>Settings</em>, turn on <em>Allow from this source</em>, go back and tap <em>Install</em>. If Play Protect asks,
             tap <em>More details</em>, then <em>Install anyway</em>.
@@ -194,50 +195,104 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
           </div>
         </li>
         <li>
-          <span className="step-title">Connect this phone</span>
+          <span className="step-title">Open it from here</span>
           <span className="step-body">
             {platform !== "android"
-              ? "Open this page on your Android phone and tap Connect phone there."
-              : syncUrl.startsWith("https://")
-                ? "Tap the button, then tap Connect in the app. It links the app to your account only."
-                : "Phone sync needs this site's public https address. Open Show Up from the link the organiser shared."}
+              ? "Open this page on your Android phone and tap Open Show Up there."
+              : base.startsWith("https://")
+                ? "This signs you in. When the app asks for your steps and workouts, turn on Allow all and tap Allow."
+                : "This needs the site's public https address. Open Show Up from the link the organiser shared."}
           </span>
-          {platform === "android" && syncUrl.startsWith("https://") ? (
+          {platform === "android" && base.startsWith("https://") ? (
             <div className="step-action">
-              <a className="btn small primary" href={`showup://connect?url=${encodeURIComponent(syncUrl)}`}>
-                Connect phone
+              <a className="btn small primary" href={openInAppHref(`${base}/u/${me.loginToken}`, `${base}/sync?app=missing`)}>
+                Open Show Up
               </a>
             </div>
           ) : null}
         </li>
-        <li>
-          <span className="step-title">Allow access</span>
-          <span className="step-body">
-            In Show Up, tap <em>Allow access</em> and turn on <em>Steps</em>, <em>Exercise</em> and <em>Distance</em>. If it offers background sync, allow that too.
-          </span>
-        </li>
-        <li>
-          <span className="step-title">Keep it running</span>
-          <span className="step-body">
-            In Android <em>Settings</em> → <em>Apps</em> → <em>Show Up</em> → <em>Battery</em>, choose <em>Unrestricted</em>. Then, in Health Connect&apos;s <em>App permissions</em>,
-            check that your fitness app, such as Samsung Health or Fitbit, is allowed to write Steps and Exercise.
-          </span>
-        </li>
         <li className="step-done">
-          <span className="step-title">Check it worked</span>
-          <span className="step-body">Come back here. Within a minute, Status at the top of this page shows Health Connect with a recent sync time.</span>
+          <span className="step-title">Use the app from now on</span>
+          <span className="step-body">If you added Show Up to your home screen from the browser, you can remove that icon.</span>
         </li>
       </ol>
       <p className="fine">
-        Show Up for Android needs Android 9 or newer. Health Connect is built into Android 14 and later; on older phones, install Health Connect from the Play Store first. The
-        app reads only steps, workouts and workout distance, and sends them only to your account here.{" "}
+        Show Up for Android needs Android 9 or newer. It reads only steps, workouts and workout distance, and sends them only to your account here.{" "}
         <a href={ANDROID_REPO} target="_blank" rel="noreferrer">
           Its source code
         </a>{" "}
-        is public, and GitHub builds every release from it. It is a trimmed version of MC.Naveen&apos;s HC Webhook; if you already use HC Webhook, it keeps working.
+        is public, and GitHub builds every release from it. It is based on MC.Naveen&apos;s HC Webhook; if you already use HC Webhook, it keeps working.
       </p>
     </details>
   );
+
+  const recent = (
+    <ul className="log">
+      {events.map((e) => (
+        <li key={e.id} className={e.ok ? "" : "bad"}>
+          <span className="sub">{timeAgo(e.createdAt)}</span> {e.summary}
+        </li>
+      ))}
+    </ul>
+  );
+
+  const strava =
+    stravaOn || stravaReady ? (
+      <section className="card device">
+        <div className="card-head">
+          <span className="brand-tile strava">
+            <Icon name="brand-strava" size={20} />
+          </span>
+          <h2>Workouts via Strava</h2>
+          {stravaOn ? <span className="pill ok">Connected</span> : null}
+        </div>
+        <p>Any watch or app that uploads to Strava works, including Apple Watch, Garmin, Coros, Peloton and Zwift.</p>
+        {stravaOn ? (
+          <form action={disconnectStrava}>
+            <button className="btn ghost small">Disconnect Strava</button>
+          </form>
+        ) : (
+          <a className="btn strava" href="/api/strava/connect">
+            Connect Strava
+          </a>
+        )}
+        <p className="fine">Apple Watch: in the Strava app, open Settings → Applications, Services, and Devices → Health, and turn on workout uploads.</p>
+      </section>
+    ) : null;
+
+  if (app) {
+    return (
+      <>
+        <AutoRefresh seconds={15} />
+        <header className="page-head">
+          <h1>{sp.welcome ? `Welcome, ${me.name}` : "Sync"}</h1>
+          <p className="sub">Set this up once and points come in on their own.</p>
+        </header>
+        {isOlder(app, ANDROID_APP_VERSION) ? (
+          <a className="card nudge" href={ANDROID_APK}>
+            <span>
+              <strong>Update Show Up</strong>
+              <span className="sub">Version {ANDROID_APP_VERSION} is out. Install it over this one; you stay signed in.</span>
+            </span>
+            <span className="btn primary small">Download</span>
+          </a>
+        ) : null}
+        {msg ? <p className={msg.ok ? "banner ok" : "banner warn"}>{msg.text}</p> : null}
+        <PhoneSync />
+        {strava}
+        {events.length ? (
+          <section className="card">
+            <details>
+              <summary>
+                <h2>Recent syncs</h2>
+              </summary>
+              {recent}
+            </details>
+          </section>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <>
@@ -250,6 +305,7 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
       {live.length === 0 && !stravaOn ? <Art name="sync" className="art-sync" /> : null}
 
       {msg ? <p className={msg.ok ? "banner ok" : "banner warn"}>{msg.text}</p> : null}
+      {sp.app === "missing" ? <p className="banner warn">Show Up isn&apos;t on this phone yet, or it&apos;s an older version. Download and install it below, then tap Open Show Up.</p> : null}
 
       <section className="card status">
         <h2>Status</h2>
@@ -279,40 +335,12 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         {events.length ? (
           <details className="more">
             <summary>Recent syncs</summary>
-            <ul className="log">
-              {events.map((e) => (
-                <li key={e.id} className={e.ok ? "" : "bad"}>
-                  <span className="sub">{timeAgo(e.createdAt)}</span> {e.summary}
-                </li>
-              ))}
-            </ul>
+            {recent}
           </details>
         ) : null}
       </section>
 
-
-      {stravaOn || stravaReady ? (
-        <section className="card device">
-          <div className="card-head">
-            <span className="brand-tile strava">
-              <Icon name="brand-strava" size={20} />
-            </span>
-            <h2>Workouts via Strava</h2>
-            {stravaOn ? <span className="pill ok">Connected</span> : null}
-          </div>
-          <p>Any watch or app that uploads to Strava works, including Apple Watch, Garmin, Coros, Peloton and Zwift.</p>
-          {stravaOn ? (
-            <form action={disconnectStrava}>
-              <button className="btn ghost small">Disconnect Strava</button>
-            </form>
-          ) : (
-            <a className="btn strava" href="/api/strava/connect">
-              Connect Strava
-            </a>
-          )}
-          <p className="fine">Apple Watch: in the Strava app, open Settings → Applications, Services, and Devices → Health, and turn on workout uploads.</p>
-        </section>
-      ) : null}
+      {strava}
       {platform === "android" ? (
         <>
           {android}

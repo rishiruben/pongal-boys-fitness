@@ -3,17 +3,22 @@ import prisma from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { backfill, exchangeCode, publicBaseUrl } from "@/lib/strava";
 import { logSync } from "@/lib/ingest";
+import { isOwnState, startedInApp } from "@/lib/strava-state";
+import { appVersion } from "@/lib/android-app";
 
 export async function GET(req: NextRequest) {
   const base = publicBaseUrl(req.nextUrl.origin);
   const code = req.nextUrl.searchParams.get("code");
   const error = req.nextUrl.searchParams.get("error");
   const scope = req.nextUrl.searchParams.get("scope") ?? "";
+  const state = req.nextUrl.searchParams.get("state") ?? "";
+  // Started in the Android app, answered in the phone's browser: hand it back to the app, which is signed in.
+  if (startedInApp(state) && !appVersion(req.headers.get("user-agent"))) return NextResponse.redirect(`${base}/strava-return${req.nextUrl.search}`);
   const user = await currentUser();
   if (!user) return NextResponse.redirect(`${base}/`);
   if (error || !code) return NextResponse.redirect(`${base}/sync?strava=cancelled`);
-  // The connect route sends the person's id as OAuth state; anything else is a forged callback.
-  if (req.nextUrl.searchParams.get("state") !== String(user.id)) return NextResponse.redirect(`${base}/sync?strava=failed`);
+  // The connect route sends this person's own state; anything else is a forged callback.
+  if (!isOwnState(state, user.loginToken)) return NextResponse.redirect(`${base}/sync?strava=failed`);
   if (!scope.includes("activity:read")) return NextResponse.redirect(`${base}/sync?strava=need-activity-scope`);
 
   try {
