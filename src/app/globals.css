@@ -281,6 +281,7 @@ p.fine.center {
 }
 
 .card > * + *,
+.device > [aria-live] > * + *,
 details > * + * {
   margin-top: 14px;
 }
@@ -832,6 +833,10 @@ details.more > summary {
   font-size: 14px;
 }
 
+.banner > p + .btn {
+  margin-top: 10px;
+}
+
 /* Things this phone still needs, one button each */
 .todo {
   display: grid;
@@ -1061,6 +1066,10 @@ details.more > summary {
 
 .welcome .form-error {
   margin-top: 16px;
+}
+
+.welcome .lead + .btn {
+  margin-top: 24px;
 }
 
 .welcome .card {
