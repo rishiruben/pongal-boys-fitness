@@ -20,9 +20,10 @@ export interface PhoneState {
 
 type ToApp =
   | { type: "hello"; signedIn: boolean }
-  | { type: "bars"; color: string; dark: boolean }
+  /** The colour around the page. `keep` means the app also starts in it next time. */
+  | { type: "bars"; color: string; keep: boolean }
   | { type: "share"; text: string }
-  | { type: "state" | "sync" | "health" | "background" | "battery" | "store" | "settings" };
+  | { type: "state" | "sync" | "health" | "background" | "battery" | "store" | "settings" | "about" };
 
 type FromApp = { type: "state"; state: PhoneState } | { type: "refresh" };
 

@@ -25,8 +25,7 @@ export default function AppBridge({ signedIn }: { signedIn: boolean }) {
     const paint = () => {
       // A page that fills the screen with a strong colour marks itself with data-bars.
       const full = document.querySelector("[data-bars]");
-      const dark = full !== null || getComputedStyle(document.documentElement).colorScheme === "dark";
-      tellApp({ type: "bars", color: getComputedStyle(full ?? document.body).backgroundColor, dark });
+      tellApp({ type: "bars", color: getComputedStyle(full ?? document.body).backgroundColor, keep: full === null });
     };
     paint();
     const watch = new MutationObserver(paint);

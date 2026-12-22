@@ -32,6 +32,9 @@ export default function PhoneSync() {
         {phone?.health === "ready" && phone.ok && !phone.empty ? <span className="pill ok">Working</span> : null}
       </div>
       <div aria-live="polite">{phone ? <Body phone={phone} /> : <p className="sub">Checking this phone.</p>}</div>
+      <button type="button" className="link-btn" onClick={() => tellApp({ type: "about" })}>
+        What the app reads and where it goes
+      </button>
     </section>
   );
 }
