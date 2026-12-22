@@ -213,7 +213,7 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         </li>
         <li className="step-done">
           <span className="step-title">Use the app from now on</span>
-          <span className="step-body">If you added Show Up to your home screen from the browser, you can remove that icon.</span>
+          <span className="step-body">If you added Show Up to your home screen from the browser, you can remove that icon. You can remove HC Webhook too, if you have it.</span>
         </li>
       </ol>
       <p className="fine">
@@ -221,7 +221,7 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         <a href={ANDROID_REPO} target="_blank" rel="noreferrer">
           Its source code
         </a>{" "}
-        is public, and GitHub builds every release from it. It is based on MC.Naveen&apos;s HC Webhook; if you already use HC Webhook, it keeps working.
+        is public, and GitHub builds every release from it. It is based on MC.Naveen&apos;s HC Webhook.
       </p>
     </details>
   );
@@ -256,7 +256,9 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
             Connect Strava
           </a>
         )}
-        <p className="fine">Apple Watch: in the Strava app, open Settings → Applications, Services, and Devices → Health, and turn on workout uploads.</p>
+        {platform === "android" ? null : (
+          <p className="fine">Apple Watch: in the Strava app, open Settings → Applications, Services, and Devices → Health, and turn on workout uploads.</p>
+        )}
       </section>
     ) : null;
 
@@ -340,14 +342,15 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         ) : null}
       </section>
 
-      {strava}
       {platform === "android" ? (
         <>
           {android}
+          {strava}
           {ios}
         </>
       ) : (
         <>
+          {strava}
           {ios}
           {android}
         </>
