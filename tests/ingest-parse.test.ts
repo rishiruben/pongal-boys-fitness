@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detectFormat, parsePayload } from "../src/lib/ingest-parse";
+import { dailySteps } from "../src/lib/scoring";
 
 const NY = "America/New_York";
 const now = new Date("2026-12-14T20:00:00Z"); // 15:00 in New York
@@ -63,10 +64,35 @@ test("HC Webhook (Android): steps per origin and exercise sessions", () => {
   assert.equal(a.distanceM, 6000);
 });
 
+test("HC Webhook: a day sent again after a flight counts once, short slices of a day add up", () => {
+  const total = (steps: unknown[]) => {
+    const r = parsePayload({ timezone: NY, steps }, NY, now);
+    return dailySteps(r.steps.map((s) => ({ userId: "u1", ...s }))).get("u1")!.get("2026-12-14");
+  };
+  const days = [
+    { count: 5000, start_time: "2026-12-14T00:00:00+05:30", end_time: "2026-12-15T00:00:00+05:30" },
+    { count: 6000, start_time: "2026-12-14T00:00:00-05:00", end_time: "2026-12-15T00:00:00-05:00" },
+    { count: 2500, start_time: "2026-12-14T10:14:26.887852-05:00", end_time: "2026-12-15T00:00:00-05:00" },
+  ];
+  assert.equal(total(days), 6000);
+  const slices = [
+    { count: 300, start_time: "2026-12-14T09:00:00-05:00", end_time: "2026-12-14T09:15:00-05:00" },
+    { count: 200, start_time: "2026-12-14T09:15:00-05:00", end_time: "2026-12-14T09:30:00-05:00" },
+  ];
+  assert.equal(total(slices), 500);
+  assert.equal(total([...days, ...slices]), 6000);
+});
+
 test("Health Webhook (iOS) uses the same schema with platform=ios", () => {
   const r = parsePayload({ platform: "ios", steps: [{ count: 500, start_time: "2026-12-14T15:00:00Z", metadata: { id: "x" } }] }, NY, now);
   assert.equal(r.source, "apple");
   assert.equal(r.steps[0].sourceKey, "apple:combined");
+  const walks = [
+    { count: 500, start_time: "2026-12-14T15:00:00Z", end_time: "2026-12-14T15:05:00Z", metadata: { id: "a" } },
+    { count: 3000, start_time: "2026-12-14T16:00:00Z", end_time: "2026-12-14T16:40:00Z", metadata: { id: "b" } },
+  ];
+  const long = parsePayload({ platform: "ios", steps: walks }, NY, now).steps.map((s) => ({ userId: "u1", ...s }));
+  assert.equal(dailySteps(long).get("u1")!.get("2026-12-14"), 3500);
 });
 
 test("Health Auto Export: step_count metric and workouts", () => {

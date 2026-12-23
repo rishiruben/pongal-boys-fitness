@@ -130,12 +130,16 @@ export interface StepInput {
 /**
  * Daily step totals per user. Each source's records are summed; the day's total is the
  * largest single-source sum, so a phone and a watch reporting the same walk don't add up.
+ * HC Webhook's records ("android:combined") are day totals already. After a flight it sends the same date again
+ * on the new clock, and sometimes only the end of a day, so of those the largest counts.
  */
 export function dailySteps(entries: StepInput[]): Map<string, Map<string, number>> {
   const perSource = new Map<string, number>();
   for (const e of entries) {
     const k = `${e.userId}\u0000${e.localDate}\u0000${e.sourceKey}`;
-    perSource.set(k, (perSource.get(k) ?? 0) + Math.max(0, e.count));
+    const before = perSource.get(k) ?? 0;
+    const count = Math.max(0, e.count);
+    perSource.set(k, e.sourceKey === "android:combined" ? Math.max(before, count) : before + count);
   }
   const out = new Map<string, Map<string, number>>();
   for (const [k, total] of perSource) {

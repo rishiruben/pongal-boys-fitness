@@ -150,7 +150,11 @@ function parseHcWebhook(body: Json, userTz: string, out: ParseResult) {
     const date = localDateOfTimestamp(start, zone);
     if (!date) continue;
     const meta = isObj(raw.metadata) ? raw.metadata : null;
-    const origin = meta && typeof meta.data_origin === "string" ? meta.data_origin : "combined";
+    // HC Webhook adds a day up itself, or with another setting sends slices of up to 15 minutes. Only slices may be summed.
+    const from = parseTimestamp(start);
+    const to = parseTimestamp(raw.end_time);
+    const slice = platform !== "ios" && from !== null && to !== null && to.getTime() - from.getTime() <= 15 * 60_000;
+    const origin = meta && typeof meta.data_origin === "string" ? meta.data_origin : slice ? "slices" : "combined";
     const id = meta && typeof meta.id === "string" && meta.id ? meta.id : `t:${start}`;
     out.steps.push({ sourceKey: `${out.source}:${origin}`, recordKey: id, localDate: date, count: Math.round(count) });
   }

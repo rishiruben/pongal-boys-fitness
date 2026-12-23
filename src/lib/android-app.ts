@@ -6,7 +6,7 @@ export const ANDROID_REPO = "https://github.com/rishiruben/show-up-android";
 export const ANDROID_APK = `${ANDROID_REPO}/releases/latest/download/show-up.apk`;
 
 /** The newest version people should have. Older ones are offered the update on the Sync page. */
-export const ANDROID_APP_VERSION = "2.0.0";
+export const ANDROID_APP_VERSION = "2.0.1";
 
 const PACKAGE = "com.rishiruben.showup";
 
