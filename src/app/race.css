@@ -707,6 +707,39 @@
   text-overflow: ellipsis;
 }
 
+/* Someone whose points count double: a big and a small pair of feet, side by side. */
+.footprints button {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  max-width: 380px;
+  aspect-ratio: 342 / 64;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c);
+  font: 600 16px var(--font);
+  cursor: pointer;
+}
+
+.footprints svg {
+  display: block;
+  width: 100%;
+}
+
+.footprints path {
+  fill: color-mix(in srgb, var(--c) 38%, var(--bg));
+  animation: fade-in 160ms ease-out backwards;
+}
+
+.footprints .small {
+  fill: var(--c);
+}
+
+.footprints .said {
+  animation: fade-in 200ms ease-out backwards;
+}
+
 .pc-score {
   display: flex;
   align-items: baseline;

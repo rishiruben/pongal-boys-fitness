@@ -162,6 +162,19 @@ test("Marrow: nested workouts and plain-day step totals", () => {
   ]);
 });
 
+test("Marrow: one automation can send workouts and steps together", () => {
+  const steps = { name: "step_count", units: "count", data: [{ date: "2026-12-14", qty: 4200 }] };
+  const walk = { activity: "Walking", start: "2026-12-14T12:00:00Z", end: "2026-12-14T12:30:00Z", duration_min: 30, distance_mi: 1.5 };
+  const heart = { name: "heart_rate", units: "bpm", data: [{ date: "2026-12-14", Avg: 71, Min: 52, Max: 148 }] };
+  for (const workouts of [[walk], []]) {
+    const r = parsePayload({ data: { metrics: [heart, steps], workouts } }, NY, now);
+    assert.equal(r.format, "marrow");
+    assert.deepEqual(r.steps.map((s) => [s.sourceKey, s.count]), [["apple:marrow", 4200]]);
+    assert.deepEqual(r.activities.map((a) => a.type), workouts.length ? ["walk"] : []);
+    assert.deepEqual(r.warnings, []);
+  }
+});
+
 test("Marrow: Rows shape", () => {
   const steps = { source: "marrow", kind: "metrics", sent_at: "2026-12-14T19:00:00Z", rows: [{ metric: "step_count", units: "count", date: "2026-12-14", value: 9100 }, { metric: "heart_rate", units: "bpm", date: "2026-12-14", value: 71 }] };
   assert.equal(detectFormat(steps), "marrow");

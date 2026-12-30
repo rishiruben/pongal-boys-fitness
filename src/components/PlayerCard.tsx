@@ -9,6 +9,7 @@ import { personTone } from "@/lib/tones";
 import Avatar from "./Avatar";
 import CountUp from "./CountUp";
 import DayChart from "./DayChart";
+import Footprints from "./Footprints";
 
 /** One person's points, place and every day so far. Your page and everyone else's use the same card. */
 export default function PlayerCard({ board: b, id, viewerId, workouts }: { board: Board; id: string; viewerId: string; workouts: number }) {
@@ -34,6 +35,7 @@ export default function PlayerCard({ board: b, id, viewerId, workouts }: { board
           {p.double ? <p className="race-sub">{doubleLine(p.double)}</p> : null}
         </div>
       </div>
+      {p.double ? <Footprints /> : null}
       {b.phase === "upcoming" ? (
         <p className="race-sub">
           {name} starts {formatDay(startDate)}.

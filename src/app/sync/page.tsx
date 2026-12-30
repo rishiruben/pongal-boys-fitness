@@ -113,10 +113,9 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
           {copy}
         </li>
         <li>
-          <span className="step-title">Open Custom connection in Marrow</span>
+          <span className="step-title">Open Any URL in Marrow</span>
           <span className="step-body">
-            If the button doesn&apos;t open it, go to Marrow&apos;s <em>Connects</em> tab, then <em>Exports</em>, make sure <em>Automated</em> is on, and tap <em>Custom connection</em>. It sits on its
-            own below the list of apps.
+            If the button doesn&apos;t open it, go to Marrow&apos;s <em>Connects</em> tab, then <em>Exports</em>, and tap <em>Any URL</em>. Older versions call it <em>Custom connection</em>.
           </span>
           <div className="step-action">
             <a className="btn small" href="marrow://export/custom">
@@ -125,24 +124,20 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
           </div>
         </li>
         <li>
-          <span className="step-title">Add the workouts automation</span>
-          <span className="step-body">Tap <em>New Automation</em> and fill in:</span>
+          <span className="step-title">Add one automation for both</span>
+          <span className="step-body">Fill in:</span>
           <dl className="fields">
             <dt>Address</dt>
             <dd>Paste your sync link</dd>
             <dt>Data</dt>
-            <dd>Workouts, JSON</dd>
+            <dd>Workouts and Health metrics, both on</dd>
+            <dt>Format</dt>
+            <dd>JSON</dd>
             <dt>Cadence</dt>
             <dd>Every 1 hour</dd>
           </dl>
           <span className="step-body">
-            Tap <em>Run now</em>. The line under it should say the data was delivered.
-          </span>
-        </li>
-        <li>
-          <span className="step-title">Add the steps automation</span>
-          <span className="step-body">
-            Go back to <em>Custom connection</em> and tap <em>New Automation</em> again. Fill it in the same way, except set Data to <em>Health metrics</em>, JSON. Tap <em>Run now</em>.
+            Tap <em>Run now</em>. The line under it should say the data was delivered. If you can pick only one kind of data, update Marrow in the App Store.
           </span>
         </li>
         <li>
@@ -157,8 +152,8 @@ export default async function SyncPage({ searchParams }: { searchParams: Promise
         </li>
       </ol>
       <p className="fine">
-        iPhone keeps Health data locked while the phone is locked, so a workout arrives after you next unlock, usually within the hour. Marrow&apos;s free plan allows three automations,
-        and this uses two. If you already pay for Health Auto Export or Health Webhook, paste the same link there instead.
+        iPhone keeps Health data locked while the phone is locked, so a workout arrives after you next unlock, usually within the hour. Marrow&apos;s free plan allows one automation,
+        and this needs only one. If you already pay for Health Auto Export or Health Webhook, paste the same link there instead.
       </p>
       <details className="more">
         <summary>Rather not install an app? Steps only, with a shortcut</summary>
