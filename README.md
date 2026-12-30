@@ -9,6 +9,7 @@ A self-hosted fitness competition for a group of friends. Steps and workouts syn
 - **Automatic sync.** iPhone through Apple Health, Android through Health Connect, and Strava. A workout that arrives twice counts once.
 - **One app on Android.** The [Show Up Android app](https://github.com/rishiruben/show-up-android) shows this same site and syncs Health Connect by itself. On iPhone, Show Up stays a web page you add to the home screen.
 - **Competitions and teams.** Any dates, a 4-digit code to join, and optional teams.
+- **Double points.** The organiser can make one person's points count twice in a competition, under a name everyone sees.
 - **Sign-in by personal link.** No passwords. Anyone holding a sign-in link is that person, so treat links like passwords.
 
 ## How it fits together

@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import type { FormState } from "@/app/actions";
-import { createCompetition, lookupCode, updateCompetition } from "@/app/compete-actions";
+import { createCompetition, lookupCode, startDouble, updateCompetition } from "@/app/compete-actions";
 import type { MonthOption } from "@/lib/competition-core";
 import { addDays, daysBetween } from "@/lib/time";
 
@@ -128,6 +128,37 @@ export function NewCompetitionForm({ months, today }: { months: MonthOption[]; t
       <Status state={state} />
       <Submit className="btn primary big">Create competition</Submit>
       <p className="fine center">You&apos;ll get a 4-digit code to share with friends.</p>
+    </form>
+  );
+}
+
+/** Organiser picks someone whose points count twice. */
+export function DoublePointsForm({ id, people }: { id: string; people: { id: string; name: string }[] }) {
+  const [state, action] = useActionState(startDouble.bind(null, id), {});
+  return (
+    <form action={action} className="stack">
+      <div className="two">
+        <label className="field">
+          <span>Who</span>
+          <select name="userId" defaultValue="" required>
+            <option value="" disabled>
+              Pick someone
+            </option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Name for it</span>
+          <input name="name" maxLength={30} placeholder="Double points" autoComplete="off" />
+        </label>
+      </div>
+      <p className="fine">Everyone in the competition sees this name.</p>
+      <Status state={state} />
+      <Submit className="btn">Turn on</Submit>
     </form>
   );
 }

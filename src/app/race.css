@@ -481,6 +481,45 @@
   font-weight: 600;
 }
 
+/* Someone whose points count double. The mark stays beside the name, which gives way first. */
+.twice {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.slide-rows .name:has(+ .twice) {
+  flex: 0 1 auto;
+}
+
+.slide-rows .name + .twice {
+  margin-right: auto;
+}
+
+.slide-rows .is-me .twice {
+  background: var(--bg);
+}
+
+.slide-rows .who b:has(> .twice) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.slide-rows .who b > .name {
+  color: inherit;
+  font: inherit;
+}
+
+.slide-rows .who .twice {
+  font-size: 12px;
+}
+
 .slide-rows .note {
   color: var(--ink-2);
   font-size: 14px;

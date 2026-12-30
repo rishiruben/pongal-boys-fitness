@@ -12,6 +12,7 @@ import GoalBar from "@/components/GoalBar";
 import AutoRefresh from "@/components/AutoRefresh";
 import PasteLink from "@/components/PasteLink";
 import ShareButton from "@/components/ShareButton";
+import Twice from "@/components/Twice";
 import Icon, { KindIcon } from "@/components/Icon";
 import Art from "@/components/Art";
 import TeamColumns from "@/components/TeamColumns";
@@ -65,7 +66,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const headline = upcoming ? `Starts ${startsIn === 1 ? "tomorrow" : `in ${startsIn} days`}` : !finished ? undefined : winners.length ? `${listNames(winners)} won` : "Finished";
   const near = rival(b.people, me.id);
   const place = b.phase === "live" && mine.total > 0 && near ? `You're ${ordinal(mine.rankTotal)} overall, ${gapLine(mine.total, near.total, near.short)}.` : "";
-  const toGo = stepsToGoal(mine.todaySteps, b.days.get(me.id)?.get(b.today)?.activityPoints ?? 0);
+  const toGo = stepsToGoal(mine.todaySteps, b.days.get(me.id)?.get(b.today)?.activityPoints ?? 0, mine.double !== null);
 
   // The race and the grid read the same daily totals the scores are summed from.
   const dates = dateRange(comp.startDate, comp.endDate);
@@ -96,6 +97,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           daily: daily.get(p.id)!,
           deeds: deeds(p.id),
           waiting: !p.synced,
+          double: p.double,
         }));
   // A workout worth four ordinary days bends the season chart, so it gets a note there.
   const best = b.feed.reduce<(typeof b.feed)[number] | undefined>((top, f) => (f.points > (top?.points ?? 20) ? f : top), undefined);
@@ -125,6 +127,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     }))
     .sort((x, y) => y.counted - x.counted || y.total - x.total || x.name.localeCompare(y.name));
 
+  const double = new Map(b.people.map((p) => [p.id, p.double]));
   const showed = dates.map((d) => (b.days.get(me.id)?.get(d)?.total ?? 0) >= ACTIVE_DAY_POINTS);
   const showedCount = showed.filter(Boolean).length;
   const loose = b.people.filter((p) => !p.teamId);
@@ -244,6 +247,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
                         <div className="feed-body">
                           <p className="feed-title">
                             <strong>{own ? "You" : f.userName}</strong>
+                            <Twice name={double.get(f.userId)} />
                           </p>
                           <p>{workoutLine(label, getKind(f.kindKey), f.distanceM, f.durationSec)}</p>
                           {own && f.cheers.length ? <p className="cheers">Cheered by {listNames(f.cheers.map((c) => c.name))}</p> : null}

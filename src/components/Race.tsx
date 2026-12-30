@@ -30,6 +30,8 @@ export interface RaceLane {
   deeds: Deed[];
   /** Nothing has ever synced, so there is no score to show yet. */
   waiting: boolean;
+  /** Set when this person's points count double: the name shown for it. */
+  double?: string | null;
 }
 
 /** One frame of the race, for a picture to draw. Every list follows the lanes. */

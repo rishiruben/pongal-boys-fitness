@@ -93,6 +93,42 @@ test("steps from phone and watch don't add up: the bigger source wins", () => {
   assert.equal(days.get("u1")!.get("2026-12-14"), 7000);
 });
 
+test("double points: one person's points count twice, after the caps", () => {
+  const swimmer = "u2";
+  const rows = [
+    act({ id: "a", distanceM: 5000 }),
+    act({ id: "b", userId: swimmer, distanceM: 5000 }),
+    act({ id: "b2", userId: swimmer, source: "apple", distanceM: 5000 }),
+    act({ id: "c", userId: swimmer, localDate: "2026-12-15", startTime: new Date("2026-12-15T12:00:00Z"), distanceM: 200_000 }),
+  ];
+  const plain = scoreActivities(rows);
+  const doubled = new Set([swimmer]);
+  const scored = scoreActivities(rows, doubled);
+  const of = (list: typeof scored, id: string) => list.find((s) => s.activity.id === id)!;
+  assert.equal(of(scored, "a").points, of(plain, "a").points);
+  assert.equal(of(scored, "b").points, of(plain, "b").points * 2);
+  assert.equal(of(scored, "b2").points, 0); // the second copy of a workout still earns nothing
+  assert.equal(of(plain, "c").capped, true);
+  assert.equal(of(scored, "c").points, of(plain, "c").points * 2);
+
+  const steps = dailySteps(["u1", swimmer].map((userId) => ({ userId, localDate: "2026-12-16", sourceKey: "x", count: 100_000 })));
+  const totals = dailyTotals(scored, steps, doubled);
+  assert.equal(totals.get("u1")!.get("2026-12-16")!.total, 20);
+  assert.equal(totals.get(swimmer)!.get("2026-12-16")!.total, 40);
+  assert.equal(totals.get(swimmer)!.get("2026-12-16")!.steps, 100_000); // steps themselves stay as walked
+});
+
+test("double points: the steps left today are exactly enough", () => {
+  for (const activityPoints of [0, 1.2, 3.8, 4.8]) {
+    const need = stepsToGoal(0, activityPoints, true);
+    const total = (n: number) => dailyTotals([], new Map([["u1", new Map([["2026-12-14", n]])]]), new Set(["u1"])).get("u1")!.get("2026-12-14")!.total + activityPoints;
+    assert.ok(total(need) >= ACTIVE_DAY_POINTS - 1e-9, `${need} steps are enough with ${activityPoints}`);
+    assert.ok(total(need - 1) < ACTIVE_DAY_POINTS - 1e-9, `${need - 1} steps are too few with ${activityPoints}`);
+  }
+  assert.equal(stepsToGoal(0, 5, true), 0);
+  assert.ok(stepsToGoal(0, 0, true) < stepsToGoal(0, 0));
+});
+
 test("daily totals, sums and streaks", () => {
   const scored = scoreActivities([
     act({ id: "r1", localDate: "2026-12-13", startTime: new Date("2026-12-13T12:00:00Z") }),

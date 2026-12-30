@@ -27,7 +27,7 @@ export default async function MePage() {
   const cur = await currentMembership(me);
   const [b, scored, settings] = await Promise.all([
     cur ? loadBoard({ competition: cur.competition, viewerTz: me.timezone, feedLimit: 0 }) : Promise.resolve(null),
-    personActivities(me.id, 1000),
+    personActivities(me.id, 1000, cur?.competition.id),
     getSettings(),
   ]);
   const mine = b?.people.find((p) => p.id === me.id) ?? null;
@@ -106,7 +106,7 @@ export default async function MePage() {
                   const label = a.title && a.title !== kind.label ? a.title : kind.label;
                   const from = SOURCE_LABEL[a.source] ?? a.source;
                   const others = [...new Set(s.copies)].filter((c) => c !== a.source).map((c) => SOURCE_LABEL[c] ?? c);
-                  const note = g.title ? "" : s.capped ? `Capped at ${kind.cap} points, from ${pts(s.rawPoints)}.` : s.points === 0 ? "Under 2 minutes, so no points." : "";
+                  const note = g.title ? "" : s.capped ? `Capped at ${kind.cap} points, from ${pts(s.rawPoints)}${mine?.double ? ", then doubled" : ""}.` : s.points === 0 ? "Under 2 minutes, so no points." : "";
                   return (
                     <li key={a.id}>
                       <KindIcon kind={kind.key} />

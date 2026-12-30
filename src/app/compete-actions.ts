@@ -7,6 +7,7 @@ import prisma from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { canManage, codeTriesLeft, COMP_COOKIE, findOpenByCode, freeCode, markCompetitionsSetUp, recordWrongCode, rememberCompetition } from "@/lib/competitions";
 import { isCode } from "@/lib/competition-core";
+import { clearDoubled, setDoubled } from "@/lib/double-points";
 import { daysBetween, localDate } from "@/lib/time";
 import type { FormState } from "./actions";
 
@@ -39,6 +40,7 @@ export async function deleteCompetition(competitionId: string) {
   if (!comp || !(await canManage(comp, me.id))) redirect("/");
   await markCompetitionsSetUp();
   await prisma.competition.delete({ where: { id: competitionId } });
+  await clearDoubled(competitionId);
   const jar = await cookies();
   if (jar.get(COMP_COOKIE)?.value === competitionId) jar.delete(COMP_COOKIE);
   refresh();
@@ -115,6 +117,28 @@ export async function createCompetition(_: FormState, form: FormData): Promise<F
   await rememberCompetition(comp.id);
   refresh();
   redirect(`/compete/${comp.id}/ready`);
+}
+
+/** Organiser: one person's points count twice in this competition, under a name everyone in it sees. */
+export async function startDouble(competitionId: string, _: FormState, form: FormData): Promise<FormState> {
+  const me = await requireUser();
+  const comp = await prisma.competition.findUnique({ where: { id: competitionId } });
+  if (!comp || !(await canManage(comp, me.id))) return { error: "Only the organiser can change this competition." };
+  const userId = clean(form.get("userId"));
+  const m = await prisma.membership.findUnique({ where: { competitionId_userId: { competitionId, userId } } });
+  if (!m) return { error: "Pick someone in this competition." };
+  await setDoubled(competitionId, userId, clean(form.get("name"), 30));
+  refresh();
+  return { ok: true };
+}
+
+/** Organiser: back to ordinary points. */
+export async function stopDouble(competitionId: string, userId: string) {
+  const me = await requireUser();
+  const comp = await prisma.competition.findUnique({ where: { id: competitionId } });
+  if (!comp || !(await canManage(comp, me.id))) redirect("/");
+  await setDoubled(competitionId, userId, null);
+  refresh();
 }
 
 /** Rename, change dates, or switch teams on or off (organiser only). */

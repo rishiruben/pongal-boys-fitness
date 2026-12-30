@@ -3,22 +3,27 @@ import { notFound, redirect } from "next/navigation";
 import prisma from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { canManage } from "@/lib/competitions";
-import { DeleteButton, EditCompetitionForm } from "@/components/CompeteForms";
+import { doubledIn } from "@/lib/double-points";
+import Avatar from "@/components/Avatar";
+import { DeleteButton, DoublePointsForm, EditCompetitionForm } from "@/components/CompeteForms";
 import Icon from "@/components/Icon";
-import { deleteCompetition, manageTeams } from "../../../compete-actions";
+import { deleteCompetition, manageTeams, stopDouble } from "../../../compete-actions";
 
-/** Organiser: rename, change dates, switch teams on or off, or delete the competition. */
+/** Organiser: rename, change dates, switch teams on or off, give someone double points, or delete the competition. */
 export default async function EditCompetitionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const me = await currentUser();
   if (!me) redirect("/");
   const comp = await prisma.competition.findUnique({
     where: { id },
-    include: { _count: { select: { members: true } } },
+    include: { members: { orderBy: { joinedAt: "asc" }, select: { user: { select: { id: true, name: true } } } } },
   });
   if (!comp) notFound();
   if (!(await canManage(comp, me.id))) redirect("/");
-  const n = comp._count.members;
+  const members = comp.members.map((m, index) => ({ ...m.user, index }));
+  const doubled = await doubledIn(comp.id);
+  const others = members.filter((m) => !doubled.has(m.id));
+  const n = members.length;
   const people = `${n} ${n === 1 ? "person" : "people"}`;
 
   return (
@@ -39,6 +44,30 @@ export default async function EditCompetitionPage({ params }: { params: Promise<
           <button className="btn big">Teams</button>
         </form>
       ) : null}
+
+      <section className="card" style={{ marginTop: 24 }}>
+        <h2>Double points</h2>
+        <p className="sub">Steps and workouts count twice for this person, on every day of this competition.</p>
+        {doubled.size ? (
+          <ul className="members-list">
+            {members
+              .filter((m) => doubled.has(m.id))
+              .map((m) => (
+                <li key={m.id}>
+                  <Avatar name={m.name} index={m.index} />
+                  <span className="who">
+                    <span className="name">{m.name}</span>
+                    <span className="meta">{doubled.get(m.id)}</span>
+                  </span>
+                  <form action={stopDouble.bind(null, comp.id, m.id)}>
+                    <button className="btn small">Turn off</button>
+                  </form>
+                </li>
+              ))}
+          </ul>
+        ) : null}
+        {others.length ? <DoublePointsForm id={comp.id} people={others.map(({ id, name }) => ({ id, name }))} /> : null}
+      </section>
 
       <details className="card danger-zone">
         <summary>Delete this competition</summary>

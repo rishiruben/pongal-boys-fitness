@@ -76,6 +76,14 @@ export const SOURCE_LABEL: Record<string, string> = {
   phone: "phone",
 };
 
+/** What double points are called when the organiser gives them no name. */
+export const DOUBLE_LABEL = "Double points";
+
+/** "Comeback mode: points count double." */
+export function doubleLine(name: string): string {
+  return name === DOUBLE_LABEL ? "Points count double." : `${name}: points count double.`;
+}
+
 /** How far one total is from another, in words: "3.2 points behind Arjun". */
 export function gapLine(total: number, other: number, name: string): string {
   const gap = Math.round((total - other) * 10) / 10;

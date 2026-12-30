@@ -5,6 +5,7 @@ import { formatDay, relativeDay } from "@/lib/time";
 import GoalMoment from "./GoalMoment";
 import Icon, { KindIcon } from "./Icon";
 import type { RaceLane } from "./Race";
+import Twice from "./Twice";
 
 /** A row that slides to its place in the list. Rows keep one order in the page, so nothing jumps. */
 function Row({ lane, row, children }: { lane: RaceLane; row: number; children: React.ReactNode }) {
@@ -31,6 +32,7 @@ export function Standings({ lanes, racing, moment, started, gained }: { lanes: R
             <Row key={l.id} lane={l} row={moment.order.indexOf(i)}>
               <i className={scored ? "disc" : "disc none"}>{scored ? moment.places[i] : null}</i>
               <span className="name">{l.name}</span>
+              <Twice name={l.double} />
               <span className="note">{l.waiting ? "Not synced yet" : gained && today > 0 && scored ? `+${pts(today)}` : null}</span>
               {started ? <b className="points">{l.waiting ? null : moment.totals[i].toFixed(1)}</b> : null}
             </Row>
@@ -40,6 +42,7 @@ export function Standings({ lanes, racing, moment, started, gained }: { lanes: R
           <Row key={l.id} lane={l} row={racing.length + k}>
             <i className="disc none" />
             <span className="name">{l.name}</span>
+            <Twice name={l.double} />
             <span className="note">Not synced yet</span>
           </Row>
         ))}
@@ -103,7 +106,10 @@ export function DayList({
                 </span>
               )}
               <span className="who">
-                <b>{l.name}</b>
+                <b>
+                  <span className="name">{l.name}</span>
+                  <Twice name={l.double} />
+                </b>
                 <span>{(isToday && l.me && goal.left) || deed?.text || (isToday ? "Nothing yet" : "Nothing logged")}</span>
               </span>
               {isToday && l.me ? (

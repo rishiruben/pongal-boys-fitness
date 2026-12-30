@@ -4,6 +4,7 @@ import type { TeamStanding } from "@/lib/teams";
 import { teamClass } from "@/lib/teams";
 import { pts } from "@/lib/format";
 import Avatar from "./Avatar";
+import Twice from "./Twice";
 
 /**
  * One column per team with its players, best first. Every bar is on the same scale, so players
@@ -41,6 +42,7 @@ export default function TeamColumns({ teams, meId, started }: { teams: TeamStand
                         <span className="who">
                           <span className="pline">
                             <span className="name">{me ? "You" : m.short}</span>
+                            <Twice name={m.double} />
                             {started ? <b>{pts(m.total)}</b> : null}
                           </span>
                           <span className="meter" aria-hidden>

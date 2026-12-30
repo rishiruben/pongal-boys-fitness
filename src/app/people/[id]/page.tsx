@@ -28,7 +28,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   if (!p) notFound();
   const { startDate, endDate } = b.competition;
 
-  const scored = await personActivities(id, 1000);
+  const scored = await personActivities(id, 1000, cur.competition.id);
   const counted = scored.filter((s) => !s.duplicateOf && s.points > 0 && s.activity.localDate >= startDate && s.activity.localDate <= endDate);
   const recent = counted.slice(0, 40);
   const cheers = recent.length

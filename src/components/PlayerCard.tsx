@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Board } from "@/lib/board";
-import { gapLine, ordinal } from "@/lib/format";
+import { doubleLine, gapLine, ordinal } from "@/lib/format";
 import { chartDates, dateRange, rival } from "@/lib/race";
 import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
 import { teamClass } from "@/lib/teams";
@@ -31,6 +31,7 @@ export default function PlayerCard({ board: b, id, viewerId, workouts }: { board
         <div>
           <h1>{p.name}</h1>
           <p className="race-sub">{team ? team.name : name}</p>
+          {p.double ? <p className="race-sub">{doubleLine(p.double)}</p> : null}
         </div>
       </div>
       {b.phase === "upcoming" ? (

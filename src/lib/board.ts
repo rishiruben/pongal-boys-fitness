@@ -4,6 +4,7 @@
  */
 import prisma from "./db";
 import { getKind } from "./activities";
+import { doubledIn } from "./double-points";
 import { shortNames } from "./format";
 import { dailySteps, dailyTotals, scoreActivities, streak, sumPoints, type DayTotal } from "./scoring";
 import { getSettings, type ChallengeSettings } from "./settings";
@@ -30,6 +31,8 @@ export interface PersonRow {
   sources: string[];
   /** Whether anything has ever arrived for them, so "no data yet" never reads as a zero. */
   synced: boolean;
+  /** Set when their points count double here: the name shown for it. */
+  double: string | null;
   rankWeek: number;
   rankTotal: number;
 }
@@ -104,7 +107,7 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
   const teamOf = new Map(memberships.map((m) => [m.userId, m.teamId]));
   const ids = users.map((u) => u.id);
 
-  const [activities, stepRows, lastSyncs, teamRows] = await Promise.all([
+  const [activities, stepRows, lastSyncs, teamRows, doubled] = await Promise.all([
     prisma.activity.findMany({
       where: { localDate: { gte: from }, userId: { in: ids } },
       include: { cheers: { include: { fromUser: { select: { id: true, name: true, emoji: true } } } } },
@@ -113,11 +116,12 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
     prisma.stepEntry.findMany({ where: { localDate: { gte: from }, userId: { in: ids } } }),
     prisma.syncEvent.groupBy({ by: ["userId", "source"], where: { ok: true, userId: { in: ids } }, _max: { createdAt: true } }),
     prisma.team.findMany({ where: { competitionId: comp.id }, orderBy: { createdAt: "asc" } }),
+    doubledIn(comp.id),
   ]);
 
-  const scored = scoreActivities(activities);
+  const scored = scoreActivities(activities, doubled);
   const steps = dailySteps(stepRows);
-  const days = dailyTotals(scored, steps);
+  const days = dailyTotals(scored, steps, doubled);
 
   const wkStart = weekStart(today);
   const wkEnd = addDays(wkStart, 6);
@@ -152,6 +156,7 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
       lastSyncAt: last,
       sources: [...sources],
       synced: last !== null || sources.size > 0,
+      double: doubled.get(u.id) ?? null,
       rankWeek: 0,
       rankTotal: 0,
     };
@@ -196,8 +201,11 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
   return { settings, competition: comp, today, weekStart: wkStart, weekEnd: wkEnd, dayNumber, totalDays, phase, people, teams, feed, days };
 }
 
-/** One person's sessions (including duplicates, so they can see why something scored 0). */
-export async function personActivities(userId: string, limit = 30) {
-  const rows = await prisma.activity.findMany({ where: { userId }, orderBy: { startTime: "desc" }, take: Math.max(200, limit) });
-  return scoreActivities(rows).slice(0, limit);
+/** One person's sessions as a competition scores them (including duplicates, so they can see why something scored 0). */
+export async function personActivities(userId: string, limit = 30, competitionId?: string) {
+  const [rows, doubled] = await Promise.all([
+    prisma.activity.findMany({ where: { userId }, orderBy: { startTime: "desc" }, take: Math.max(200, limit) }),
+    competitionId ? doubledIn(competitionId) : undefined,
+  ]);
+  return scoreActivities(rows, doubled).slice(0, limit);
 }

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ACTIVITY_KINDS } from "../src/lib/activities";
-import { initials, rateText, shortNames, workoutAmount } from "../src/lib/format";
+import { DOUBLE_LABEL, doubleLine, initials, rateText, shortNames, workoutAmount } from "../src/lib/format";
+
+test("double points are explained under the name the organiser gave them", () => {
+  assert.equal(doubleLine("Comeback mode"), "Comeback mode: points count double.");
+  assert.equal(doubleLine(DOUBLE_LABEL), "Points count double.");
+});
 
 test("the points table states each activity's real rate", () => {
   for (const k of ACTIVITY_KINDS) {

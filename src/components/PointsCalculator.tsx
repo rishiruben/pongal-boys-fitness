@@ -13,10 +13,10 @@ const CHOICES = [{ key: STEPS, label: "Steps" }, ...pickerKinds().filter((k) => 
 /** Rounded up to the slider's next stop. */
 const up = (n: number, step: number) => Math.round(Math.ceil(n / step - 1e-9) * step * 10) / 10;
 
-function scale(key: string) {
+function scale(key: string, times: number) {
   const kind = key === STEPS ? null : getKind(key);
-  const perPoint = kind?.perPoint ?? STEPS_PER_POINT;
-  const cap = kind?.cap ?? STEPS_DAILY_CAP;
+  const perPoint = (kind?.perPoint ?? STEPS_PER_POINT) / times;
+  const cap = (kind?.cap ?? STEPS_DAILY_CAP) * times;
   /** Points at the right-hand end. Past 20 the marks get too thin to read. */
   const marks = Math.min(cap, 20);
   const step = !kind ? 250 : kind.mode === "duration" ? 5 : perPoint < 0.5 ? 0.1 : 0.5;
@@ -24,14 +24,16 @@ function scale(key: string) {
   return { cap, marks, step, max: up(perPoint * marks, step), start: up(perPoint * ACTIVE_DAY_POINTS, step) };
 }
 
-/** Pick an activity, slide to an amount, and see the points it earns. Uses the same scoring as the Board. */
-export default function PointsCalculator() {
+/** Pick an activity, slide to an amount, and see the points it earns. Uses the same scoring as the Board, doubled for someone whose points count double. */
+export default function PointsCalculator({ double = false }: { double?: boolean }) {
+  const times = double ? 2 : 1;
   const [key, setKey] = useState(STEPS);
-  const [amount, setAmount] = useState(() => scale(STEPS).start);
-  const { cap, marks, step, max } = scale(key);
+  const [amount, setAmount] = useState(() => scale(STEPS, times).start);
+  const { cap, marks, step, max } = scale(key, times);
   const kind = key === STEPS ? null : getKind(key);
   const byKm = kind?.mode === "distance";
-  const earned = kind ? activityPoints({ type: key, durationSec: byKm ? 0 : amount * 60, distanceM: byKm ? amount * 1000 : null }).points : stepPoints(amount);
+  const once = kind ? activityPoints({ type: key, durationSec: byKm ? 0 : amount * 60, distanceM: byKm ? amount * 1000 : null }).points : stepPoints(amount);
+  const earned = Math.round(once * times * 10) / 10;
   const shown = !kind ? `${steps(amount)} steps` : `${kind.label}, ${byKm ? `${amount} km` : duration(amount * 60)}`;
   const verdict =
     earned >= cap
@@ -39,7 +41,9 @@ export default function PointsCalculator() {
         ? "The most one workout can earn."
         : "The most steps can earn in a day."
       : amount === max
-        ? `One workout can earn up to ${cap}.`
+        ? kind
+          ? `One workout can earn up to ${cap}.`
+          : `Steps can earn up to ${cap} points in a day.`
         : earned >= ACTIVE_DAY_POINTS
           ? "Enough to keep your streak going."
           : `${pts(ACTIVE_DAY_POINTS - earned)} more ${ACTIVE_DAY_POINTS - earned === 1 ? "point" : "points"} to keep your streak going.`;
@@ -76,7 +80,7 @@ export default function PointsCalculator() {
             aria-pressed={key === c.key}
             onClick={() => {
               setKey(c.key);
-              setAmount(scale(c.key).start);
+              setAmount(scale(c.key, times).start);
             }}
           >
             <Icon name={c.key === STEPS ? "shoe" : (KIND_ICON[c.key] ?? "activity")} size={18} />

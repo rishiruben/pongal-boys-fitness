@@ -36,6 +36,12 @@ export interface ScoredActivity<T extends ActivityInput = ActivityInput> {
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
+/** The people whose points count twice in the competition being scored. Doubling comes after the caps. */
+export interface Doubled {
+  has(userId: string): boolean;
+}
+const NOBODY: Doubled = new Set<string>();
+
 export function activityPoints(a: Pick<ActivityInput, "type" | "durationSec" | "distanceM">): { points: number; rawPoints: number; capped: boolean } {
   if (!a.durationSec || a.durationSec < MIN_SESSION_SEC) {
     // A distance-only manual entry (no duration) still counts for distance sports.
@@ -60,8 +66,8 @@ export function stepPoints(steps: number): number {
 }
 
 /** Steps still needed for a day to reach the daily goal if nothing else is added; 0 once it has. */
-export function stepsToGoal(steps: number, activityPoints: number): number {
-  const need = ACTIVE_DAY_POINTS - activityPoints;
+export function stepsToGoal(steps: number, activityPoints: number, double = false): number {
+  const need = (ACTIVE_DAY_POINTS - activityPoints) / (double ? 2 : 1);
   // Step points are rounded to 0.1, so the goal is met from half a tenth below it.
   return need <= 0 ? 0 : Math.max(0, Math.ceil((need - 0.05) * STEPS_PER_POINT) - steps);
 }
@@ -74,7 +80,7 @@ export function stepsToGoal(steps: number, activityPoints: number): number {
  * "other", then the higher-scoring copy. Hand-added sessions carry no real clock time, so they
  * are never matched by overlap.
  */
-export function scoreActivities<T extends ActivityInput>(activities: T[]): ScoredActivity<T>[] {
+export function scoreActivities<T extends ActivityInput>(activities: T[], doubled: Doubled = NOBODY): ScoredActivity<T>[] {
   const scored: ScoredActivity<T>[] = activities.map((activity) => ({ activity, ...activityPoints(activity), duplicateOf: null }));
   const byUser = new Map<string, ScoredActivity<T>[]>();
   for (const s of scored) {
@@ -105,7 +111,10 @@ export function scoreActivities<T extends ActivityInput>(activities: T[]): Score
       }
     }
   }
-  for (const s of scored) if (s.duplicateOf) s.points = 0;
+  for (const s of scored) {
+    if (s.duplicateOf) s.points = 0;
+    else if (doubled.has(s.activity.userId)) s.points = round1(s.points * 2);
+  }
   return scored;
 }
 
@@ -160,7 +169,7 @@ export interface DayTotal {
 }
 
 /** Per-user, per-day totals from scored sessions and daily steps. */
-export function dailyTotals(scored: ScoredActivity[], steps: Map<string, Map<string, number>>): Map<string, Map<string, DayTotal>> {
+export function dailyTotals(scored: ScoredActivity[], steps: Map<string, Map<string, number>>, doubled: Doubled = NOBODY): Map<string, Map<string, DayTotal>> {
   const out = new Map<string, Map<string, DayTotal>>();
   const get = (userId: string, date: string) => {
     const days = out.get(userId) ?? new Map<string, DayTotal>();
@@ -181,7 +190,7 @@ export function dailyTotals(scored: ScoredActivity[], steps: Map<string, Map<str
     for (const [date, count] of days) {
       const d = get(userId, date);
       d.steps = count;
-      d.stepPoints = stepPoints(count);
+      d.stepPoints = round1(stepPoints(count) * (doubled.has(userId) ? 2 : 1));
     }
   }
   for (const days of out.values()) for (const d of days.values()) d.total = round1(d.activityPoints + d.stepPoints);

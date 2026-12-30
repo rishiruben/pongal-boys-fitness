@@ -2,14 +2,20 @@ import { ACTIVITY_KINDS, STEPS_DAILY_CAP, STEPS_PER_POINT } from "@/lib/activiti
 import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
 import { currentUser } from "@/lib/session";
 import { currentMembership } from "@/lib/competitions";
+import prisma from "@/lib/db";
+import { doubledIn } from "@/lib/double-points";
 import { formatDay } from "@/lib/time";
-import { rateText, steps } from "@/lib/format";
+import { listNames, rateText, steps } from "@/lib/format";
 import Icon, { KindIcon } from "@/components/Icon";
 import PointsCalculator from "@/components/PointsCalculator";
 
 export default async function RulesPage() {
   const me = await currentUser();
   const cur = me ? await currentMembership(me) : null;
+  const doubled = cur ? await doubledIn(cur.competition.id) : new Map<string, string>();
+  const others = await prisma.user.findMany({ where: { id: { in: [...doubled.keys()].filter((id) => id !== me?.id) } }, select: { name: true }, orderBy: { name: "asc" } });
+  const mine = Boolean(me && doubled.has(me.id));
+  const twice = [...(mine ? ["you"] : []), ...others.map((o) => o.name)];
   const common = ACTIVITY_KINDS.filter((k) => k.common);
   const rest = ACTIVITY_KINDS.filter((k) => !k.common).sort((a, b) => a.label.localeCompare(b.label));
   return (
@@ -17,7 +23,7 @@ export default async function RulesPage() {
       <header className="page-head">
         <h1>How points work</h1>
       </header>
-      <PointsCalculator />
+      <PointsCalculator double={mine} />
       <section className="card prose">
         <ul className="facts">
           <li>
@@ -32,6 +38,14 @@ export default async function RulesPage() {
             <strong>Workouts:</strong> distance sports score by distance, everything else by time. Each workout has a cap, so one long session can&apos;t win the week.
             </span>
           </li>
+          {twice.length ? (
+            <li>
+              <Icon name="plus" />
+              <span>
+                <strong>Double points:</strong> everything {listNames(twice)} {twice.length === 1 && !mine ? "earns" : "earn"} counts twice in this competition.
+              </span>
+            </li>
+          ) : null}
           <li>
             <Icon name="refresh" />
             <span>
