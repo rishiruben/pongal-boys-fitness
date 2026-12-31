@@ -501,6 +501,14 @@ details > * + * {
   font-variant-numeric: tabular-nums;
 }
 
+/* A walk that counts through the day's steps. */
+.pts.soft {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
 .cheer {
   min-height: 32px;
   padding: 0 12px;

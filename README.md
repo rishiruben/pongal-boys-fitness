@@ -5,7 +5,7 @@ A self-hosted fitness competition for a group of friends. Steps and workouts syn
 ## What it does
 
 - **The Board, two ways.** *Track* draws the race on a running track: one lane each, so a gap on the track is a gap in points, with a replay filmed from just behind you. *Season* shows everyone's points day by day; drag to any day to see the standings then and what each person did. Each device remembers which one it showed last.
-- **Points for showing up.** Steps and about 60 activities earn points (`src/lib/activities.ts`), and 5 points make a day count. The rates are on the Points tab, with a calculator.
+- **Points for showing up.** Every 1,000 steps after the first 3,000 of a day earn a point, and so do 5 minutes of exercise. A day counts from 3 points and stops at 20. The Points tab explains it, with a calculator. Competitions that started in 2026 keep their older rates (`src/lib/activities.ts`).
 - **Automatic sync.** iPhone through Apple Health, Android through Health Connect, and Strava. A workout that arrives twice counts once.
 - **One app on Android.** The [Show Up Android app](https://github.com/rishiruben/show-up-android) shows this same site and syncs Health Connect by itself. On iPhone, Show Up stays a web page you add to the home screen.
 - **Competitions and teams.** Any dates, a 4-digit code to join, and optional teams.
@@ -53,7 +53,7 @@ internet ─► Tailscale Funnel (:443) ─► 127.0.0.1:8050  host bridge ─�
 - Outbound traffic is allowed only to `www.strava.com:443`, and only when it resolves to a public address.
 - Verify the box at any time: `APP_NAME=check LISTEN=127.0.0.1:18050 deploy/sandbox/sandbox.sh check`. Every line except the app's own files and Strava must say BLOCKED.
 - Host-specific probe targets (LAN services, tailnet, the public hostname) live in the git-ignored `deploy/sandbox/probe-targets.local.json`, so this public repo doesn't map the home network.
-- Units live in `deploy/systemd/` (copy to `~/.config/systemd/user/`). `pongal-funnel-off.timer` turns Funnel off on 2027-01-15 and keeps the app reachable inside the tailnet only.
+- Units live in `deploy/systemd/` (copy to `~/.config/systemd/user/`). `pongal-funnel-off.timer` turns Funnel off on 2027-02-01 and keeps the app reachable inside the tailnet only.
 - Security headers are set in `next.config.ts`; Strava OAuth callbacks must carry the signed-in person's id as `state`.
 
 ## Contributing

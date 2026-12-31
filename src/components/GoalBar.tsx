@@ -1,4 +1,4 @@
-/** A row of blocks that fill in order: five points for today, or one block for each day of the competition. */
+/** A row of blocks that fill in order: the points today needs, or one block for each day of the competition. */
 export default function GoalBar({ parts, label }: { parts: number[]; label: string }) {
   return (
     <div className="goal-bar" role="img" aria-label={label} style={{ "--n": parts.length } as React.CSSProperties}>

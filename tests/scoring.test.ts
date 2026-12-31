@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ACTIVE_DAY_POINTS, activityPoints, dailySteps, dailyTotals, foldDuplicates, scoreActivities, stepPoints, stepsToGoal, streak, sumPoints, type ActivityInput } from "../src/lib/scoring";
+import { activityPoints, dailySteps, dailyTotals, foldDuplicates, isCounted, scoreActivities, stepPoints, stepsToGoal, streak, sumPoints, type ActivityInput } from "../src/lib/scoring";
 import { addDays } from "../src/lib/time";
-import { normalizeActivityType } from "../src/lib/activities";
+import { GOAL, normalizeActivityType, rulesFor } from "../src/lib/activities";
+
+const ACTIVE_DAY_POINTS = GOAL.gojoe;
 
 const act = (over: Partial<ActivityInput>): ActivityInput => ({
   id: Math.random().toString(36).slice(2),
@@ -207,6 +209,99 @@ test("the steps we say are missing are exactly enough for the day to count", () 
       const more = stepsToGoal(walked, tenths / 10);
       assert.ok(counts(walked + more, tenths / 10), `${more} more steps after ${walked} with ${tenths / 10} points is not enough`);
       if (more > 0) assert.ok(!counts(walked + more - 1, tenths / 10), `${more} more steps after ${walked} with ${tenths / 10} points is too many`);
+    }
+  }
+});
+
+/* ---------- The simple rules, for competitions from 2027 on ---------- */
+
+const D = "2027-01-04";
+const did = (type: string, minutes: number, over: Partial<ActivityInput> = {}) =>
+  act({ type, durationSec: minutes * 60, distanceM: null, localDate: D, startTime: new Date(`${D}T12:00:00Z`), source: "manual", ...over });
+/** One person's day under the simple rules: their workouts and steps, scored as the Board does. */
+function simpleDay(workouts: ActivityInput[], walked: number, double = false) {
+  const steps = new Map([["u1", new Map([[D, walked]])]]);
+  const doubled = new Set(double ? ["u1"] : []);
+  const scored = scoreActivities(workouts, doubled, "simple", steps);
+  return { scored, day: dailyTotals(scored, steps, doubled, "simple").get("u1")!.get(D)! };
+}
+
+test("a competition keeps the rules of the year it started in", () => {
+  assert.equal(rulesFor("2026-12-13"), "gojoe");
+  assert.equal(rulesFor("2027-01-01"), "simple");
+});
+
+test("simple rules: steps count from 3,000 on, 1 point per 1,000", () => {
+  assert.deepEqual([0, 2999, 3000, 4000, 6500, 10_000].map((n) => stepPoints(n, "simple")), [0, 0, 0, 1, 3.5, 7]);
+  assert.equal(stepPoints(60_000, "simple"), 20);
+});
+
+test("simple rules: 5 minutes of any exercise earn a point, and distance doesn't matter", () => {
+  for (const type of ["strength", "run", "other", "cricket", "ride"]) assert.equal(activityPoints(did(type, 30, { distanceM: 9000 }), "simple").points, 6);
+  assert.equal(activityPoints(did("strength", 1.5), "simple").points, 0);
+  // A watch that measured 16 metres for a 13-minute walk used to earn nothing.
+  assert.equal(activityPoints(did("walk", 13, { distanceM: 16 }), "simple").points, 1.3);
+});
+
+test("simple rules: a walk counts once, through the steps or by its minutes", () => {
+  const bySteps = simpleDay([did("walk", 40)], 10_000);
+  assert.equal(bySteps.day.total, 7);
+  assert.equal(bySteps.scored[0].points, 0);
+  assert.equal(bySteps.scored[0].inSteps, true);
+  assert.ok(isCounted(bySteps.scored[0]), "it still shows in the list of workouts");
+
+  const byMinutes = simpleDay([did("walk", 40), did("hike", 20), did("strength", 20)], 4500);
+  assert.deepEqual([byMinutes.day.activityPoints, byMinutes.day.footPoints, byMinutes.day.stepPoints, byMinutes.day.total], [10, 6, 0, 10]);
+
+  // A run is harder than its steps, so it counts beside them.
+  assert.equal(simpleDay([did("run", 30)], 6000).day.total, 9);
+});
+
+test("simple rules: a day stops at 20, and its parts add up to it", () => {
+  for (const [workouts, walked] of [
+    [[did("football", 127)], 10_339],
+    [[did("hike", 201)], 10_354],
+    [[did("strength", 60), did("hiit", 45)], 29_433],
+    [[did("walk", 300), did("strength", 125)], 5000],
+  ] as [ActivityInput[], number][]) {
+    const { day, scored } = simpleDay(workouts, walked);
+    assert.equal(day.total, 20);
+    assert.equal(Math.round((scored.reduce((n, s) => n + s.points, 0) + day.stepPoints) * 10) / 10, 20);
+    assert.ok(scored.some((s) => s.capped) || day.stepPoints === 20);
+  }
+});
+
+test("simple rules: double points count every step and minute twice, before the bar and the limit", () => {
+  assert.equal(simpleDay([], 1500, true).day.total, 0);
+  assert.equal(simpleDay([], 3000, true).day.total, 3);
+  assert.equal(simpleDay([did("yoga", 15)], 0, true).day.total, 6);
+  assert.equal(simpleDay([did("walk", 13)], 1000, true).day.total, 2.6);
+  assert.equal(simpleDay([did("yoga", 90)], 9000, true).day.total, 20);
+});
+
+test("simple rules: a copy of a workout from a second app earns nothing", () => {
+  const a = did("run", 30, { id: "s", source: "strava" });
+  const b = did("run", 30, { id: "a", source: "apple" });
+  assert.equal(simpleDay([a, b], 0).day.total, 6);
+});
+
+test("simple rules: 3 points keep a streak, and the steps we say are missing are exactly enough", () => {
+  const days = dailyTotals([], new Map([["u1", new Map([["2027-01-01", 6000], ["2027-01-02", 7000], ["2027-01-03", 5000]])]]), undefined, "simple").get("u1")!;
+  assert.equal(streak(days, "2027-01-02", addDays, "", GOAL.simple), 2);
+  assert.equal(streak(days, "2027-01-04", addDays, "", GOAL.simple), 0);
+  for (const double of [false, true]) {
+    for (const minutes of [0, 1.5, 4, 7, 11, 14]) {
+      for (let walked = 0; walked <= 7000; walked += 137) {
+        for (const stroll of [0, 12]) {
+          const workouts = [...(minutes ? [did("strength", minutes)] : []), ...(stroll ? [did("walk", stroll)] : [])];
+          const { day } = simpleDay(workouts, walked, double);
+          if (day.total >= GOAL.simple) continue;
+          const more = stepsToGoal(walked, day.activityPoints - (day.footPoints ?? 0), double, "simple");
+          assert.ok(more > 0, "a day short of the goal always says how many steps are missing");
+          assert.ok(simpleDay(workouts, walked + more, double).day.total >= GOAL.simple, `${more} more after ${walked} is not enough`);
+          assert.ok(simpleDay(workouts, walked + more - 1, double).day.total < GOAL.simple, `${more} more after ${walked} is too many`);
+        }
+      }
     }
   }
 });

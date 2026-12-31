@@ -4,7 +4,8 @@ import prisma from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { loadBoard, personActivities } from "@/lib/board";
 import { getKind } from "@/lib/activities";
-import { pts, workoutAmount } from "@/lib/format";
+import { earned, workoutAmount } from "@/lib/format";
+import { isCounted } from "@/lib/scoring";
 import { teamClass } from "@/lib/teams";
 import { relativeDay } from "@/lib/time";
 import { personTone } from "@/lib/tones";
@@ -28,8 +29,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   if (!p) notFound();
   const { startDate, endDate } = b.competition;
 
-  const scored = await personActivities(id, 1000, cur.competition.id);
-  const counted = scored.filter((s) => !s.duplicateOf && s.points > 0 && s.activity.localDate >= startDate && s.activity.localDate <= endDate);
+  const scored = await personActivities(id, 1000, cur.competition);
+  const counted = scored.filter((s) => isCounted(s) && s.activity.localDate >= startDate && s.activity.localDate <= endDate);
   const recent = counted.slice(0, 40);
   const cheers = recent.length
     ? await prisma.cheer.findMany({ where: { activityId: { in: recent.map((s) => s.activity.id) } }, select: { activityId: true, fromUserId: true } })
@@ -71,7 +72,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     <p>{workoutAmount(kind, a.distanceM, a.durationSec)}</p>
                   </div>
                   <div className="feed-side">
-                    <span className="pts">+{pts(s.points)}</span>
+                    <span className={s.inSteps ? "pts soft" : "pts"}>{earned(s)}</span>
                     <CheerButton activityId={a.id} cheered={cheered} count={mine.length} name={p.name} />
                   </div>
                 </li>

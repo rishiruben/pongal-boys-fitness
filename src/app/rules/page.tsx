@@ -1,10 +1,9 @@
-import { ACTIVITY_KINDS, STEPS_DAILY_CAP, STEPS_PER_POINT } from "@/lib/activities";
-import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
+import { ACTIVITY_KINDS, DAY_LIMIT, GOAL, minutesPerPoint, rulesFor, STEP_BAR, STEPS_DAILY_CAP, STEPS_PER_POINT, STEPS_PER_POINT_ABOVE } from "@/lib/activities";
 import { currentUser } from "@/lib/session";
 import { currentMembership } from "@/lib/competitions";
 import prisma from "@/lib/db";
 import { doubledIn } from "@/lib/double-points";
-import { formatDay } from "@/lib/time";
+import { formatDay, localDate } from "@/lib/time";
 import { listNames, rateText, steps } from "@/lib/format";
 import Icon, { KindIcon } from "@/components/Icon";
 import PointsCalculator from "@/components/PointsCalculator";
@@ -16,6 +15,9 @@ export default async function RulesPage() {
   const others = await prisma.user.findMany({ where: { id: { in: [...doubled.keys()].filter((id) => id !== me?.id) } }, select: { name: true }, orderBy: { name: "asc" } });
   const mine = Boolean(me && doubled.has(me.id));
   const twice = [...(mine ? ["you"] : []), ...others.map((o) => o.name)];
+  const rules = rulesFor(cur?.competition.startDate ?? localDate(new Date(), "UTC"));
+  const simple = rules === "simple";
+  const times = mine ? 2 : 1;
   const common = ACTIVITY_KINDS.filter((k) => k.common);
   const rest = ACTIVITY_KINDS.filter((k) => !k.common).sort((a, b) => a.label.localeCompare(b.label));
   return (
@@ -23,26 +25,18 @@ export default async function RulesPage() {
       <header className="page-head">
         <h1>How points work</h1>
       </header>
-      <PointsCalculator double={mine} />
+      <PointsCalculator key={rules} double={mine} rules={rules} />
       <section className="card prose">
         <ul className="facts">
-          <li>
-            <Icon name="shoe" />
-            <span>
-            <strong>Steps:</strong> 1 point per {steps(STEPS_PER_POINT)} steps, up to {STEPS_DAILY_CAP} points a day (about {steps(STEPS_PER_POINT * STEPS_DAILY_CAP)} steps). A run earns points for its steps as well as its distance.
-            </span>
-          </li>
-          <li>
-            <Icon name="run" />
-            <span>
-            <strong>Workouts:</strong> distance sports score by distance, everything else by time. Each workout has a cap, so one long session can&apos;t win the week.
-            </span>
-          </li>
+          {simple ? <SimpleRules /> : <GoJoeRules />}
           {twice.length ? (
             <li>
               <Icon name="plus" />
               <span>
-                <strong>Double points:</strong> everything {listNames(twice)} {twice.length === 1 && !mine ? "earns" : "earn"} counts twice in this competition.
+                <strong>Double points:</strong>{" "}
+                {simple
+                  ? `every step and minute counts twice for ${listNames(twice)}, so the first ${steps(STEP_BAR / 2)} steps earn nothing instead of ${steps(STEP_BAR)}.`
+                  : `everything ${listNames(twice)} ${twice.length === 1 && !mine ? "earns" : "earn"} counts twice in this competition.`}
               </span>
             </li>
           ) : null}
@@ -55,7 +49,8 @@ export default async function RulesPage() {
           <li>
             <Icon name="flame" />
             <span>
-              <strong>Streak:</strong> a day with {ACTIVE_DAY_POINTS} or more points keeps your streak going.
+              <strong>Streak:</strong> a day with {GOAL[rules]} or more points keeps your streak going.
+              {simple ? ` That's ${steps((STEP_BAR + GOAL.simple * STEPS_PER_POINT_ABOVE) / times)} steps or ${Math.ceil((GOAL.simple * minutesPerPoint("other")) / times)} minutes of exercise${mine ? " for you" : ""}.` : null}
             </span>
           </li>
           <li>
@@ -73,56 +68,110 @@ export default async function RulesPage() {
           </li>
         </ul>
       </section>
-      <section className="card">
-        <h2>Points table</h2>
-        <table className="rates">
-          <thead>
-            <tr>
-              <th>Activity</th>
-              <th>Points</th>
-              <th>
-                Max per
-                <br />
-                workout
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {common.map((k) => (
-              <tr key={k.key}>
-                <td>
-                  <span className="kind-cell">
-                    <KindIcon kind={k.key} small />
-                    {k.label}
-                  </span>
-                </td>
-                <td>{rateText(k)}</td>
-                <td>{k.cap}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <details className="more">
-          <summary>{rest.length} more activities</summary>
+      {simple ? null : (
+        <section className="card">
+          <h2>Points table</h2>
           <table className="rates">
+            <thead>
+              <tr>
+                <th>Activity</th>
+                <th>Points</th>
+                <th>
+                  Max per
+                  <br />
+                  workout
+                </th>
+              </tr>
+            </thead>
             <tbody>
-              {rest.map((k) => (
+              {common.map((k) => (
                 <tr key={k.key}>
                   <td>
-                  <span className="kind-cell">
-                    <KindIcon kind={k.key} small />
-                    {k.label}
-                  </span>
-                </td>
+                    <span className="kind-cell">
+                      <KindIcon kind={k.key} small />
+                      {k.label}
+                    </span>
+                  </td>
                   <td>{rateText(k)}</td>
                   <td>{k.cap}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </details>
-        <p className="fine">Rates follow GoJoe&apos;s points table. A run without GPS distance, such as a treadmill run, scores by time.</p>
-      </section>
+          <details className="more">
+            <summary>{rest.length} more activities</summary>
+            <table className="rates">
+              <tbody>
+                {rest.map((k) => (
+                  <tr key={k.key}>
+                    <td>
+                    <span className="kind-cell">
+                      <KindIcon kind={k.key} small />
+                      {k.label}
+                    </span>
+                  </td>
+                    <td>{rateText(k)}</td>
+                    <td>{k.cap}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+          <p className="fine">Rates follow GoJoe&apos;s points table. A run without GPS distance, such as a treadmill run, scores by time.</p>
+        </section>
+      )}
+    </>
+  );
+}
+
+/** Competitions from 2027 on. */
+function SimpleRules() {
+  return (
+    <>
+      <li>
+        <Icon name="shoe" />
+        <span>
+          <strong>Steps:</strong> the first {steps(STEP_BAR)} steps of a day earn nothing. After that, every {steps(STEPS_PER_POINT_ABOVE)} steps earn 1 point.
+        </span>
+      </li>
+      <li>
+        <Icon name="run" />
+        <span>
+          <strong>Exercise:</strong> every {minutesPerPoint("other")} minutes earn 1 point, whatever the sport.
+        </span>
+      </li>
+      <li>
+        <Icon name="walk" />
+        <span>
+          <strong>Walks and hikes:</strong> they count once, through the day&apos;s steps or as 1 point per {minutesPerPoint("walk")} minutes, whichever earns more.
+        </span>
+      </li>
+      <li>
+        <Icon name="target" />
+        <span>
+          <strong>Daily limit:</strong> a day stops at {DAY_LIMIT} points.
+        </span>
+      </li>
+    </>
+  );
+}
+
+/** Competitions that started in 2026. */
+function GoJoeRules() {
+  return (
+    <>
+      <li>
+        <Icon name="shoe" />
+        <span>
+          <strong>Steps:</strong> 1 point per {steps(STEPS_PER_POINT)} steps, up to {STEPS_DAILY_CAP} points a day (about {steps(STEPS_PER_POINT * STEPS_DAILY_CAP)} steps). A run earns points for its steps as well as its distance.
+        </span>
+      </li>
+      <li>
+        <Icon name="run" />
+        <span>
+          <strong>Workouts:</strong> distance sports score by distance, everything else by time. Each workout has a cap, so one long session can&apos;t win the week.
+        </span>
+      </li>
     </>
   );
 }

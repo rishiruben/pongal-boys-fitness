@@ -9,7 +9,7 @@ const ROWS = 5;
 export default function ActivityBars({ tone, counted, days, from, to }: { tone: string; counted: ScoredActivity[]; days: Map<string, DayTotal> | undefined; from: string; to: string }) {
   const sums = new Map<string, number>();
   const add = (key: string, n: number) => sums.set(key, (sums.get(key) ?? 0) + n);
-  for (const s of counted) add(getKind(s.activity.type).key, s.points);
+  for (const s of counted) if (s.points > 0) add(getKind(s.activity.type).key, s.points);
   for (const d of days?.values() ?? []) if (d.date >= from && d.date <= to && d.stepPoints > 0) add("steps", d.stepPoints);
   const all = [...sums].map(([key, value]) => ({ key, label: key === "steps" ? "Steps" : getKind(key).label, value })).sort((x, y) => y.value - x.value);
   const rows = all.length > ROWS ? [...all.slice(0, ROWS - 1), { key: "rest", label: "Everything else", value: all.slice(ROWS - 1).reduce((n, r) => n + r.value, 0) }] : all;

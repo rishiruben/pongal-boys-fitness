@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { Board } from "@/lib/board";
 import { doubleLine, gapLine, ordinal } from "@/lib/format";
 import { chartDates, dateRange, rival } from "@/lib/race";
-import { ACTIVE_DAY_POINTS } from "@/lib/scoring";
 import { teamClass } from "@/lib/teams";
 import { formatDay } from "@/lib/time";
 import { personTone } from "@/lib/tones";
@@ -19,7 +18,7 @@ export default function PlayerCard({ board: b, id, viewerId, workouts }: { board
   const { startDate, endDate, name } = b.competition;
   const days = b.days.get(id);
   const dates = chartDates(startDate, endDate, b.today);
-  const showed = dateRange(startDate, endDate).filter((d) => (days?.get(d)?.total ?? 0) >= ACTIVE_DAY_POINTS).length;
+  const showed = dateRange(startDate, endDate).filter((d) => (days?.get(d)?.total ?? 0) >= b.goal).length;
 
   // You're measured against the next person up, or the runner-up when you lead. Others are measured against you.
   const other = me ? rival(b.people, id) : b.people.find((x) => x.id === viewerId);
@@ -68,10 +67,10 @@ export default function PlayerCard({ board: b, id, viewerId, workouts }: { board
             </div>
             {gap ? <p className="race-sub">{gap[0].toUpperCase() + gap.slice(1)}</p> : null}
           </div>
-          <DayChart dates={dates} points={dates.map((d) => days?.get(d)?.total ?? 0)} steps={dates.map((d) => days?.get(d)?.steps ?? 0)} today={b.today} goal={ACTIVE_DAY_POINTS} />
+          <DayChart dates={dates} points={dates.map((d) => days?.get(d)?.total ?? 0)} steps={dates.map((d) => days?.get(d)?.steps ?? 0)} today={b.today} goal={b.goal} />
           <dl className="pc-stats">
             <div>
-              <dt>Days with {ACTIVE_DAY_POINTS}+ points</dt>
+              <dt>Days with {b.goal}+ points</dt>
               <dd>{showed}</dd>
             </div>
             <div>

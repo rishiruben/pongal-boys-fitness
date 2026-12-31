@@ -23,9 +23,9 @@ import { getKind } from "@/lib/activities";
 import { getRaceView } from "@/lib/appearance";
 import { dayInfo, rangeLabel } from "@/lib/competition-core";
 import { dayDeed, teamDeed } from "@/lib/deeds";
-import { gapLine, listNames, ordinal, pts, steps, workoutLine } from "@/lib/format";
+import { earned, gapLine, listNames, ordinal, pts, steps, workoutLine } from "@/lib/format";
 import { dailyPoints, dateRange, fillParts, rival, sumDays } from "@/lib/race";
-import { ACTIVE_DAY_POINTS, stepsToGoal } from "@/lib/scoring";
+import { stepsToGoal } from "@/lib/scoring";
 import { teamClass } from "@/lib/teams";
 import { personTone } from "@/lib/tones";
 import { daysBetween, formatDay, relativeDay } from "@/lib/time";
@@ -66,7 +66,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const headline = upcoming ? `Starts ${startsIn === 1 ? "tomorrow" : `in ${startsIn} days`}` : !finished ? undefined : winners.length ? `${listNames(winners)} won` : "Finished";
   const near = rival(b.people, me.id);
   const place = b.phase === "live" && mine.total > 0 && near ? `You're ${ordinal(mine.rankTotal)} overall, ${gapLine(mine.total, near.total, near.short)}.` : "";
-  const toGo = stepsToGoal(mine.todaySteps, b.days.get(me.id)?.get(b.today)?.activityPoints ?? 0, mine.double !== null);
+  const goal = b.goal;
+  const now = b.days.get(me.id)?.get(b.today);
+  const toGo = mine.today >= goal ? 0 : stepsToGoal(mine.todaySteps, (now?.activityPoints ?? 0) - (now?.footPoints ?? 0), mine.double !== null, b.rules);
 
   // The race and the grid read the same daily totals the scores are summed from.
   const dates = dateRange(comp.startDate, comp.endDate);
@@ -121,14 +123,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       me: p.id === me.id,
       tone: tones.get(p.id)!,
       points: gridDates.map((d) => b.days.get(p.id)?.get(d)?.total ?? 0),
-      counted: dates.filter((d) => (b.days.get(p.id)?.get(d)?.total ?? 0) >= ACTIVE_DAY_POINTS).length,
+      counted: dates.filter((d) => (b.days.get(p.id)?.get(d)?.total ?? 0) >= goal).length,
       total: p.total,
       synced: p.synced,
     }))
     .sort((x, y) => y.counted - x.counted || y.total - x.total || x.name.localeCompare(y.name));
 
   const double = new Map(b.people.map((p) => [p.id, p.double]));
-  const showed = dates.map((d) => (b.days.get(me.id)?.get(d)?.total ?? 0) >= ACTIVE_DAY_POINTS);
+  const showed = dates.map((d) => (b.days.get(me.id)?.get(d)?.total ?? 0) >= goal);
   const showedCount = showed.filter(Boolean).length;
   const loose = b.people.filter((p) => !p.teamId);
   const feed = b.feed.slice(0, 15);
@@ -174,7 +176,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <Race
         // A new race when someone joins it, so everyone gets a lane.
         key={`${comp.id} ${lanes.filter((l) => !l.waiting).map((l) => l.id).sort()}`}
-        id={comp.id}
+        // With the start date, so a competition that starts again doesn't run on from its old points.
+        id={`${comp.id} ${comp.startDate}`}
         title={hasTeams ? "Team race" : "The race"}
         lanes={lanes}
         dates={dates}
@@ -183,7 +186,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         headline={headline}
         status={upcoming ? `Points count from ${formatDay(comp.startDate)}` : undefined}
         view={view}
-        goal={{ done: mine.today >= ACTIVE_DAY_POINTS, day: b.today, left: !hasTeams && toGo > 0 ? `${steps(toGo)} more ${toGo === 1 ? "step" : "steps"} to reach ${ACTIVE_DAY_POINTS} points` : undefined }}
+        goal={{ done: mine.today >= goal, day: b.today, left: !hasTeams && toGo > 0 ? `${steps(toGo)} more ${toGo === 1 ? "step" : "steps"} to reach ${goal} points` : undefined }}
         big={big}
         today={
           finished ? (
@@ -192,17 +195,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
                 <b>{mine.total > 0 ? `You showed up on ${showedCount} of ${dates.length} days` : "You didn't score this time"}</b>
                 {mine.total > 0 ? <span>{pts(mine.total)} points</span> : null}
               </p>
-              <GoalBar parts={showed.map(Number)} label={`${showedCount} of ${dates.length} days with ${ACTIVE_DAY_POINTS} or more points`} />
+              <GoalBar parts={showed.map(Number)} label={`${showedCount} of ${dates.length} days with ${goal} or more points`} />
             </section>
           ) : (
             <section className="today">
               <div className="today-head">
                 <b>{upcoming ? "Today is practice" : toGo > 0 ? `${steps(toGo)} ${toGo === 1 ? "step" : "steps"} to go today` : "You showed up today"}</b>
-                <GoalMoment done={mine.today >= ACTIVE_DAY_POINTS} day={b.today}>
-                  <span>{mine.today < ACTIVE_DAY_POINTS ? `${pts(mine.today)} of ${ACTIVE_DAY_POINTS} points` : `${pts(mine.today)} points`}</span>
+                <GoalMoment done={mine.today >= goal} day={b.today}>
+                  <span>{mine.today < goal ? `${pts(mine.today)} of ${goal} points` : `${pts(mine.today)} points`}</span>
                 </GoalMoment>
               </div>
-              <GoalBar parts={fillParts(mine.today, ACTIVE_DAY_POINTS)} label={`${pts(mine.today)} of ${ACTIVE_DAY_POINTS} points today`} />
+              <GoalBar parts={fillParts(mine.today, goal)} label={`${pts(mine.today)} of ${goal} points today`} />
               <p className="today-foot">
                 <span>{`${upcoming ? "Points don't count yet. " : ""}${steps(mine.todaySteps)} steps so far`}</span>
                 {mine.streak > 0 ? (
@@ -221,7 +224,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       {hasTeams ? <TeamColumns teams={b.teams} meId={me.id} started={!upcoming} /> : null}
       {hasTeams && loose.length ? <p className="fine cols-note">{`Not on a team yet: ${listNames(loose.map((p) => `${p.id === me.id ? "you" : p.short}${upcoming ? "" : ` (${pts(p.total)})`}`))}.`}</p> : null}
 
-      {upcoming ? null : <ShowUpGrid rows={grid} dates={gridDates} live={b.phase === "live"} goal={ACTIVE_DAY_POINTS} />}
+      {upcoming ? null : <ShowUpGrid rows={grid} dates={gridDates} live={b.phase === "live"} goal={goal} />}
 
       <section className="card">
         <h2>Latest workouts</h2>
@@ -253,7 +256,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
                           {own && f.cheers.length ? <p className="cheers">Cheered by {listNames(f.cheers.map((c) => c.name))}</p> : null}
                         </div>
                         <div className="feed-side">
-                          <span className="pts">+{pts(f.points)}</span>
+                          <span className={f.inSteps ? "pts soft" : "pts"}>{earned(f)}</span>
                           {own ? null : <CheerButton activityId={f.id} cheered={cheered} count={f.cheers.length} name={f.userName} />}
                         </div>
                       </li>

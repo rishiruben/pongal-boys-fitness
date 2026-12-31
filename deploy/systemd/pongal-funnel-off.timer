@@ -2,7 +2,7 @@
 Description=Turn off public access to Pongal Boys Fitness the day after the challenge ends
 
 [Timer]
-OnCalendar=2027-01-15 12:00:00 America/New_York
+OnCalendar=2027-02-01 12:00:00 America/New_York
 Persistent=true
 
 [Install]

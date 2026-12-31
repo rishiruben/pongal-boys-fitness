@@ -1,5 +1,5 @@
 #!/bin/sh
-# Ends public access after the challenge (run by pongal-funnel-off.timer on 2027-01-15).
+# Ends public access after the challenge (run by pongal-funnel-off.timer on 2027-02-01).
 # The app stays up for the organiser inside the tailnet; friends' public link stops working.
 # Fails closed: if Funnel is somehow still on afterwards, the app is stopped.
 set -u

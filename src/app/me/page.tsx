@@ -4,9 +4,9 @@ import { headers } from "next/headers";
 import prisma from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { loadBoard, personActivities } from "@/lib/board";
-import { getKind, pickerKinds } from "@/lib/activities";
-import { listNames, noBreak, pts, SOURCE_LABEL, workoutAmount } from "@/lib/format";
-import { foldDuplicates } from "@/lib/scoring";
+import { DAY_LIMIT, getKind, pickerKinds, type ActivityKind } from "@/lib/activities";
+import { earned, listNames, noBreak, pts, SOURCE_LABEL, workoutAmount } from "@/lib/format";
+import { foldDuplicates, isCounted, MIN_SESSION_SEC, type ScoredActivity } from "@/lib/scoring";
 import { addDays, localDate, relativeDay } from "@/lib/time";
 import { publicBaseUrl } from "@/lib/strava";
 import { AddWorkoutForm, MealForm, ProfileForm, StepsForm } from "@/components/forms";
@@ -21,18 +21,26 @@ import { currentMembership } from "@/lib/competitions";
 import { deleteActivity, signOut } from "../actions";
 import { ModePicker } from "@/components/QuickToggles";
 
+/** Why a workout earned less than you'd expect, or nothing. */
+function whyLess(s: ScoredActivity, kind: ActivityKind, simple: boolean, double: boolean): string {
+  if (s.inSteps) return "That day's steps earn more, so this counts there.";
+  if (s.capped) return simple ? `A day stops at ${DAY_LIMIT} points.` : `Capped at ${kind.cap} points, from ${pts(s.rawPoints)}${double ? ", then doubled" : ""}.`;
+  if (s.points > 0) return "";
+  return s.activity.durationSec < MIN_SESSION_SEC ? "Under 2 minutes, so no points." : "The distance is too short for points.";
+}
+
 export default async function MePage() {
   const me = await currentUser();
   if (!me) redirect("/");
   const cur = await currentMembership(me);
   const [b, scored, settings] = await Promise.all([
     cur ? loadBoard({ competition: cur.competition, viewerTz: me.timezone, feedLimit: 0 }) : Promise.resolve(null),
-    personActivities(me.id, 1000, cur?.competition.id),
+    personActivities(me.id, 1000, cur?.competition),
     getSettings(),
   ]);
   const mine = b?.people.find((p) => p.id === me.id) ?? null;
   const today = localDate(new Date(), me.timezone);
-  const counted = scored.filter((s) => b && !s.duplicateOf && s.points > 0 && s.activity.localDate >= b.competition.startDate && s.activity.localDate <= b.competition.endDate);
+  const counted = scored.filter((s) => b && isCounted(s) && s.activity.localDate >= b.competition.startDate && s.activity.localDate <= b.competition.endDate);
   const acts = foldDuplicates(scored).slice(0, 40);
   // Workouts outside the competition are listed apart, without points, so the list matches the score.
   const when = (date: string) => (!b ? 0 : date < b.competition.startDate ? -1 : date > b.competition.endDate ? 1 : 0);
@@ -106,7 +114,7 @@ export default async function MePage() {
                   const label = a.title && a.title !== kind.label ? a.title : kind.label;
                   const from = SOURCE_LABEL[a.source] ?? a.source;
                   const others = [...new Set(s.copies)].filter((c) => c !== a.source).map((c) => SOURCE_LABEL[c] ?? c);
-                  const note = g.title ? "" : s.capped ? `Capped at ${kind.cap} points, from ${pts(s.rawPoints)}${mine?.double ? ", then doubled" : ""}.` : s.points === 0 ? "Under 2 minutes, so no points." : "";
+                  const note = g.title ? "" : whyLess(s, kind, b?.rules === "simple", Boolean(mine?.double));
                   return (
                     <li key={a.id}>
                       <KindIcon kind={kind.key} />
@@ -124,7 +132,7 @@ export default async function MePage() {
                         {note ? <p className="note">{note}</p> : null}
                       </div>
                       <div className="feed-side">
-                        {g.title ? null : <span className="pts">+{pts(s.points)}</span>}
+                        {g.title ? null : <span className={s.inSteps ? "pts soft" : "pts"}>{earned(s)}</span>}
                         {a.source === "manual" ? (
                           <form action={deleteActivity.bind(null, a.id)}>
                             <button className="link-btn danger">Delete</button>

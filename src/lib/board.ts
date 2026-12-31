@@ -3,10 +3,10 @@
  * per-person stats and the activity feed.
  */
 import prisma from "./db";
-import { getKind } from "./activities";
+import { getKind, GOAL, rulesFor, type Rules } from "./activities";
 import { doubledIn } from "./double-points";
 import { shortNames } from "./format";
-import { dailySteps, dailyTotals, scoreActivities, streak, sumPoints, type DayTotal } from "./scoring";
+import { dailySteps, dailyTotals, isCounted, scoreActivities, streak, sumPoints, type DayTotal } from "./scoring";
 import { getSettings, type ChallengeSettings } from "./settings";
 import { teamStandings, type TeamStanding } from "./teams";
 import { addDays, daysBetween, localDate, weekStart } from "./time";
@@ -52,6 +52,8 @@ export interface FeedItem {
   distanceM: number | null;
   points: number;
   capped: boolean;
+  /** A walk or hike that counts through the day's steps. */
+  inSteps: boolean;
   cheers: { fromUserId: string; name: string; emoji: string }[];
 }
 
@@ -70,6 +72,9 @@ export interface Board {
   /** App-wide settings (timezone, invite link, organiser). */
   settings: ChallengeSettings;
   competition: CompetitionRef;
+  rules: Rules;
+  /** Points that make a day count. */
+  goal: number;
   today: string;
   weekStart: string;
   weekEnd: string;
@@ -99,6 +104,8 @@ function rankBy(rows: PersonRow[], key: "week" | "total", assign: "rankWeek" | "
 export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?: number; viewerTz?: string }): Promise<Board> {
   const settings = await getSettings();
   const comp = opts.competition;
+  const rules = rulesFor(comp.startDate);
+  const goal = GOAL[rules];
   const today = localDate(new Date(), opts.viewerTz || settings.timezone);
   const from = addDays(comp.startDate < today ? comp.startDate : today, -7);
 
@@ -119,9 +126,9 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
     doubledIn(comp.id),
   ]);
 
-  const scored = scoreActivities(activities, doubled);
   const steps = dailySteps(stepRows);
-  const days = dailyTotals(scored, steps, doubled);
+  const scored = scoreActivities(activities, doubled, rules, steps);
+  const days = dailyTotals(scored, steps, doubled, rules);
 
   const wkStart = weekStart(today);
   const wkEnd = addDays(wkStart, 6);
@@ -148,7 +155,7 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
       total: sumPoints(d, challengeFrom, challengeTo),
       today: d?.get(today)?.total ?? 0,
       todaySteps: d?.get(today)?.steps ?? 0,
-      streak: streak(d, today < challengeTo ? today : challengeTo, addDays, challengeFrom),
+      streak: streak(d, today < challengeTo ? today : challengeTo, addDays, challengeFrom, goal),
       weekDays: Array.from({ length: 7 }, (_, i) => {
         const date = addDays(wkStart, i);
         return date >= challengeFrom && date <= challengeTo ? d?.get(date)?.total ?? 0 : 0;
@@ -167,7 +174,7 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
   const names = new Map(users.map((u) => [u.id, u]));
   // Only workouts that count here: one from before the start would show points nobody got.
   const feed: FeedItem[] = scored
-    .filter((s) => !s.duplicateOf && s.points > 0 && s.activity.localDate >= challengeFrom && s.activity.localDate <= challengeTo)
+    .filter((s) => isCounted(s) && s.activity.localDate >= challengeFrom && s.activity.localDate <= challengeTo)
     .slice(0, opts.feedLimit ?? 40)
     .map((s) => {
       const a = s.activity;
@@ -188,6 +195,7 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
         distanceM: a.distanceM,
         points: s.points,
         capped: s.capped,
+        inSteps: Boolean(s.inSteps),
         cheers: a.cheers.map((c) => ({ fromUserId: c.fromUser.id, name: c.fromUser.name, emoji: c.fromUser.emoji })),
       };
     });
@@ -198,14 +206,16 @@ export async function loadBoard(opts: { competition: CompetitionRef; feedLimit?:
 
   const teams = teamStandings(teamRows, people);
 
-  return { settings, competition: comp, today, weekStart: wkStart, weekEnd: wkEnd, dayNumber, totalDays, phase, people, teams, feed, days };
+  return { settings, competition: comp, rules, goal, today, weekStart: wkStart, weekEnd: wkEnd, dayNumber, totalDays, phase, people, teams, feed, days };
 }
 
 /** One person's sessions as a competition scores them (including duplicates, so they can see why something scored 0). */
-export async function personActivities(userId: string, limit = 30, competitionId?: string) {
-  const [rows, doubled] = await Promise.all([
+export async function personActivities(userId: string, limit = 30, competition?: { id: string; startDate: string }) {
+  const [rows, stepRows, doubled] = await Promise.all([
     prisma.activity.findMany({ where: { userId }, orderBy: { startTime: "desc" }, take: Math.max(200, limit) }),
-    competitionId ? doubledIn(competitionId) : undefined,
+    prisma.stepEntry.findMany({ where: { userId } }),
+    competition ? doubledIn(competition.id) : undefined,
   ]);
-  return scoreActivities(rows, doubled).slice(0, limit);
+  const rules = rulesFor(competition?.startDate ?? localDate(new Date(), "UTC"));
+  return scoreActivities(rows, doubled, rules, dailySteps(stepRows)).slice(0, limit);
 }

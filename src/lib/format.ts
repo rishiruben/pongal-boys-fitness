@@ -76,6 +76,9 @@ export const SOURCE_LABEL: Record<string, string> = {
   phone: "phone",
 };
 
+/** What a workout earned, beside it in a list. */
+export const earned = (s: { points: number; inSteps?: boolean }) => (s.inSteps ? "in steps" : `+${pts(s.points)}`);
+
 /** What double points are called when the organiser gives them no name. */
 export const DOUBLE_LABEL = "Double points";
 

@@ -1,13 +1,11 @@
 /**
- * Deterministic GoJoe-style scoring. Pure functions over plain data (no database),
- * so they are easy to unit-test and to re-run after the points table changes.
+ * Deterministic scoring. Pure functions over plain data (no database), so they are easy to
+ * unit-test and to re-run after the rules change. Each takes the competition's rules.
  */
-import { getKind, STEPS_DAILY_CAP, STEPS_PER_POINT } from "./activities";
+import { DAY_LIMIT, getKind, GOAL, isOnFoot, minutesPerPoint, STEP_BAR, STEPS_DAILY_CAP, STEPS_PER_POINT, STEPS_PER_POINT_ABOVE, type Rules } from "./activities";
 
 /** Sessions shorter than this earn nothing (accidental taps on a watch). */
 export const MIN_SESSION_SEC = 120;
-/** Points needed for a day to count towards a streak. */
-export const ACTIVE_DAY_POINTS = 5;
 /** Two sessions are the same workout if they overlap this much (any source: Apple Health and Health Connect merge several apps). */
 const OVERLAP_SAME_WORKOUT = 0.5;
 /** When the same workout arrives from several sources, keep the most detailed one. */
@@ -27,22 +25,29 @@ export interface ActivityInput {
 export interface ScoredActivity<T extends ActivityInput = ActivityInput> {
   activity: T;
   points: number;
-  /** Points before the per-session cap. */
+  /** Points before the cap. */
   rawPoints: number;
+  /** Cut by the cap on a session (GoJoe's rules) or by the limit for a day (simple rules). */
   capped: boolean;
+  /** A walk or hike that counts through the day's steps, because those earn more (simple rules). */
+  inSteps?: boolean;
   /** Set when this session is a duplicate of another source's copy of the same workout. */
   duplicateOf: string | null;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-/** The people whose points count twice in the competition being scored. Doubling comes after the caps. */
+/** The people who have double points in the competition being scored. GoJoe's rules double after the caps, the simple rules before the bar and the limit. */
 export interface Doubled {
   has(userId: string): boolean;
 }
 const NOBODY: Doubled = new Set<string>();
 
-export function activityPoints(a: Pick<ActivityInput, "type" | "durationSec" | "distanceM">): { points: number; rawPoints: number; capped: boolean } {
+export function activityPoints(a: Pick<ActivityInput, "type" | "durationSec" | "distanceM">, rules: Rules = "gojoe"): { points: number; rawPoints: number; capped: boolean } {
+  if (rules === "simple") {
+    const points = a.durationSec >= MIN_SESSION_SEC ? round1(a.durationSec / 60 / minutesPerPoint(a.type)) : 0;
+    return { points, rawPoints: points, capped: false };
+  }
   if (!a.durationSec || a.durationSec < MIN_SESSION_SEC) {
     // A distance-only manual entry (no duration) still counts for distance sports.
     if (!(a.distanceM && a.distanceM > 0)) return { points: 0, rawPoints: 0, capped: false };
@@ -60,16 +65,21 @@ export function activityPoints(a: Pick<ActivityInput, "type" | "durationSec" | "
   return { points: round1(Math.min(raw, kind.cap)), rawPoints: round1(raw), capped };
 }
 
-export function stepPoints(steps: number): number {
+/** Points for a day's steps. `times` is 2 for someone with double points. */
+export function stepPoints(steps: number, rules: Rules = "gojoe", times = 1): number {
   if (!steps || steps <= 0) return 0;
-  return round1(Math.min(steps / STEPS_PER_POINT, STEPS_DAILY_CAP));
+  if (rules === "simple") return round1(Math.min(Math.max(0, steps * times - STEP_BAR) / STEPS_PER_POINT_ABOVE, DAY_LIMIT));
+  return round1(round1(Math.min(steps / STEPS_PER_POINT, STEPS_DAILY_CAP)) * times);
 }
 
-/** Steps still needed for a day to reach the daily goal if nothing else is added; 0 once it has. */
-export function stepsToGoal(steps: number, activityPoints: number, double = false): number {
-  const need = (ACTIVE_DAY_POINTS - activityPoints) / (double ? 2 : 1);
+/** Steps still needed for a day to reach the daily goal if nothing else is added; 0 once it has. `points` are those that steps add to. */
+export function stepsToGoal(steps: number, points: number, double = false, rules: Rules = "gojoe"): number {
+  const times = double ? 2 : 1;
+  const need = GOAL[rules] - points;
+  if (need <= 0) return 0;
   // Step points are rounded to 0.1, so the goal is met from half a tenth below it.
-  return need <= 0 ? 0 : Math.max(0, Math.ceil((need - 0.05) * STEPS_PER_POINT) - steps);
+  const total = rules === "simple" ? (STEP_BAR + (need - 0.05) * STEPS_PER_POINT_ABOVE) / times : (need / times - 0.05) * STEPS_PER_POINT;
+  return Math.max(0, Math.ceil(total - 1e-6) - steps);
 }
 
 /**
@@ -80,8 +90,8 @@ export function stepsToGoal(steps: number, activityPoints: number, double = fals
  * "other", then the higher-scoring copy. Hand-added sessions carry no real clock time, so they
  * are never matched by overlap.
  */
-export function scoreActivities<T extends ActivityInput>(activities: T[], doubled: Doubled = NOBODY): ScoredActivity<T>[] {
-  const scored: ScoredActivity<T>[] = activities.map((activity) => ({ activity, ...activityPoints(activity), duplicateOf: null }));
+export function scoreActivities<T extends ActivityInput>(activities: T[], doubled: Doubled = NOBODY, rules: Rules = "gojoe", steps: Steps = new Map()): ScoredActivity<T>[] {
+  const scored: ScoredActivity<T>[] = activities.map((activity) => ({ activity, ...activityPoints(activity, rules), duplicateOf: null }));
   const byUser = new Map<string, ScoredActivity<T>[]>();
   for (const s of scored) {
     const list = byUser.get(s.activity.userId) ?? [];
@@ -115,8 +125,45 @@ export function scoreActivities<T extends ActivityInput>(activities: T[], double
     if (s.duplicateOf) s.points = 0;
     else if (doubled.has(s.activity.userId)) s.points = round1(s.points * 2);
   }
+  if (rules === "simple") settleDays(scored, doubled, steps);
   return scored;
 }
+
+/**
+ * The simple rules look at whole days. Walks and hikes are also in the day's steps, so whichever
+ * earns more counts and the other doesn't. Then a day over the limit loses the rest from its workouts, walks last.
+ */
+function settleDays(scored: ScoredActivity[], doubled: Doubled, steps: Steps) {
+  const sum = (list: ScoredActivity[]) => round1(list.reduce((n, s) => n + s.points, 0));
+  const days = new Map<string, ScoredActivity[]>();
+  for (const s of scored) {
+    if (s.duplicateOf || s.points <= 0) continue;
+    const key = `${s.activity.userId}\u0000${s.activity.localDate}`;
+    days.set(key, [...(days.get(key) ?? []), s]);
+  }
+  for (const list of days.values()) {
+    const { userId, localDate } = list[0].activity;
+    let walked = stepPoints(steps.get(userId)?.get(localDate) ?? 0, "simple", doubled.has(userId) ? 2 : 1);
+    const onFoot = list.filter((s) => isOnFoot(s.activity.type));
+    if (sum(onFoot) > walked) walked = 0;
+    else
+      for (const s of onFoot) {
+        s.points = 0;
+        s.inSteps = true;
+      }
+    let over = round1(walked + sum(list) - DAY_LIMIT);
+    for (const s of [...list].sort((a, b) => Number(isOnFoot(a.activity.type)) - Number(isOnFoot(b.activity.type)) || b.points - a.points)) {
+      if (over <= 0 || s.points <= 0) break;
+      const cut = Math.min(over, s.points);
+      s.points = round1(s.points - cut);
+      s.capped = true;
+      over = round1(over - cut);
+    }
+  }
+}
+
+/** Whether a workout belongs in lists and counts: not a second copy, and not too short. One that counts through the day's steps does belong. */
+export const isCounted = (s: ScoredActivity) => !s.duplicateOf && (s.points > 0 || s.capped || Boolean(s.inSteps));
 
 /** Each workout once, with the source of every other copy that arrived. */
 export function foldDuplicates<T extends ActivityInput>(scored: ScoredActivity<T>[]): (ScoredActivity<T> & { copies: string[] })[] {
@@ -128,6 +175,9 @@ export function foldDuplicates<T extends ActivityInput>(scored: ScoredActivity<T
   }
   return [...byId.values()].filter((s) => !s.duplicateOf);
 }
+
+/** Steps by person and day. */
+export type Steps = Map<string, Map<string, number>>;
 
 export interface StepInput {
   userId: string;
@@ -142,7 +192,7 @@ export interface StepInput {
  * HC Webhook's records ("android:combined") are day totals already. After a flight it sends the same date again
  * on the new clock, and sometimes only the end of a day, so of those the largest counts.
  */
-export function dailySteps(entries: StepInput[]): Map<string, Map<string, number>> {
+export function dailySteps(entries: StepInput[]): Steps {
   const perSource = new Map<string, number>();
   for (const e of entries) {
     const k = `${e.userId}\u0000${e.localDate}\u0000${e.sourceKey}`;
@@ -163,13 +213,15 @@ export function dailySteps(entries: StepInput[]): Map<string, Map<string, number
 export interface DayTotal {
   date: string;
   activityPoints: number;
+  /** The part of activityPoints from walks and hikes that earned more than the day's steps, which then earn nothing (simple rules). */
+  footPoints?: number;
   steps: number;
   stepPoints: number;
   total: number;
 }
 
-/** Per-user, per-day totals from scored sessions and daily steps. */
-export function dailyTotals(scored: ScoredActivity[], steps: Map<string, Map<string, number>>, doubled: Doubled = NOBODY): Map<string, Map<string, DayTotal>> {
+/** Per-user, per-day totals from scored sessions and daily steps. Use the rules the sessions were scored with. */
+export function dailyTotals(scored: ScoredActivity[], steps: Steps, doubled: Doubled = NOBODY, rules: Rules = "gojoe"): Map<string, Map<string, DayTotal>> {
   const out = new Map<string, Map<string, DayTotal>>();
   const get = (userId: string, date: string) => {
     const days = out.get(userId) ?? new Map<string, DayTotal>();
@@ -185,15 +237,17 @@ export function dailyTotals(scored: ScoredActivity[], steps: Map<string, Map<str
     if (s.points <= 0) continue;
     const d = get(s.activity.userId, s.activity.localDate);
     d.activityPoints = round1(d.activityPoints + s.points);
+    if (rules === "simple" && isOnFoot(s.activity.type)) d.footPoints = round1((d.footPoints ?? 0) + s.points);
   }
   for (const [userId, days] of steps) {
     for (const [date, count] of days) {
       const d = get(userId, date);
       d.steps = count;
-      d.stepPoints = round1(stepPoints(count) * (doubled.has(userId) ? 2 : 1));
+      d.stepPoints = d.footPoints ? 0 : stepPoints(count, rules, doubled.has(userId) ? 2 : 1);
     }
   }
-  for (const days of out.values()) for (const d of days.values()) d.total = round1(d.activityPoints + d.stepPoints);
+  const most = rules === "simple" ? DAY_LIMIT : Infinity;
+  for (const days of out.values()) for (const d of days.values()) d.total = Math.min(most, round1(d.activityPoints + d.stepPoints));
   return out;
 }
 
@@ -204,10 +258,10 @@ export function sumPoints(days: Map<string, DayTotal> | undefined, from: string,
   return round1(t);
 }
 
-/** Consecutive active days ending today (or yesterday, so the streak survives until tonight), none of them before `since`. */
-export function streak(days: Map<string, DayTotal> | undefined, today: string, addDays: (d: string, n: number) => string, since = ""): number {
+/** Consecutive days that reached the goal, ending today (or yesterday, so the streak survives until tonight), none of them before `since`. */
+export function streak(days: Map<string, DayTotal> | undefined, today: string, addDays: (d: string, n: number) => string, since = "", goal = GOAL.gojoe): number {
   if (!days) return 0;
-  const active = (date: string) => date >= since && (days.get(date)?.total ?? 0) >= ACTIVE_DAY_POINTS;
+  const active = (date: string) => date >= since && (days.get(date)?.total ?? 0) >= goal;
   let cursor = active(today) ? today : addDays(today, -1);
   let n = 0;
   while (active(cursor)) {

@@ -7,6 +7,8 @@
  * Distance sports score by distance; when a distance sport arrives without a distance
  * (treadmill, indoor swim with no laps), it falls back to `fallbackMinPerPoint`.
  * To tune scoring, edit this file only — points are computed at read time.
+ *
+ * Competitions from 2027 on use the simple rules at the end of this file instead.
  */
 
 export type ScoreMode = "distance" | "duration";
@@ -97,6 +99,25 @@ export const ACTIVITY_KINDS: ActivityKind[] = [
 /** Daily steps: 1,315 steps = 1 point, capped at 20 points a day (GoJoe). */
 export const STEPS_PER_POINT = 1315;
 export const STEPS_DAILY_CAP = 20;
+
+/**
+ * Which rules a competition has. It keeps them for good, so a finished one never changes:
+ * "gojoe" is the table above, "simple" counts steps above a bar and minutes, whatever the sport.
+ */
+export type Rules = "gojoe" | "simple";
+export const rulesFor = (startDate: string): Rules => (startDate >= "2027-01-01" ? "simple" : "gojoe");
+
+/** Points that make a day count towards a streak. In the simple rules that is 6,000 steps or 15 minutes of exercise. */
+export const GOAL: Record<Rules, number> = { gojoe: 5, simple: 3 };
+/** The first steps of a day earn nothing in the simple rules, because nearly everyone walks them anyway. */
+export const STEP_BAR = 3000;
+export const STEPS_PER_POINT_ABOVE = 1000;
+/** A day stops here in the simple rules, so one wrong reading can't decide a month. */
+export const DAY_LIMIT = 20;
+
+/** Walks and hikes are also in the day's steps, so the simple rules count them only once. */
+export const isOnFoot = (type: string) => type === "walk" || type === "hike";
+export const minutesPerPoint = (type: string) => (isOnFoot(type) ? 10 : 5);
 
 const BY_KEY = new Map(ACTIVITY_KINDS.map((k) => [k.key, k]));
 
